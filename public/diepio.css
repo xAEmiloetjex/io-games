@@ -1,0 +1,295 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #e8edf2;
+}
+
+body {
+  color: #29333c;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body.player-dead #chat-box {
+  z-index: 6;
+}
+
+#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  cursor: crosshair;
+}
+
+#hud,
+#leaderboard {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#hud {
+  top: 14px;
+  left: 16px;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: #657782;
+  font-size: 12px;
+  pointer-events: auto;
+  text-decoration: none;
+}
+
+.brand {
+  color: #34444f;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+.brand span {
+  color: #318ce7;
+}
+
+.panel h1 span {
+  color: #318ce7;
+}
+
+#score {
+  margin-top: 5px;
+  font-weight: 800;
+}
+
+.hint {
+  margin-top: 3px;
+  color: #71838e;
+  font-size: 11px;
+}
+
+.arena-current {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border: 1px solid #cfd8dc;
+  border-radius: 7px;
+  background: white;
+  color: #29333c;
+  pointer-events: auto;
+}
+.arena-current[hidden] {
+  display: none;
+}
+
+#leaderboard {
+  top: 16px;
+  right: 16px;
+  width: 190px;
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1);
+  font-size: 13px;
+}
+#leaderboard #lb-list {
+  margin: 6px 0 0;
+  padding-left: 22px;
+  line-height: 1.6;
+}
+#leaderboard #lb-list li.me {
+  color: #1976d2;
+  font-weight: 900;
+}
+
+#chat-box {
+  position: fixed;
+  z-index: 3;
+  right: 16px;
+  bottom: 18px;
+  width: min(340px, 100vw - 32px);
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+  color: #263238;
+  font-size: 12px;
+}
+#chat-box button {
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #455a64;
+  color: white;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.chat-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-heading strong {
+  margin-right: auto;
+}
+
+#admin-status {
+  color: #ef6c00;
+  font-size: 11px;
+}
+
+#admin-status[hidden],
+#admin-logout[hidden],
+#admin-hint[hidden],
+#admin-login[hidden],
+#spectate-controls[hidden] {
+  display: none;
+}
+
+#admin-hint,
+#chat-hint {
+  margin: 5px 0;
+  color: #607d8b;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+#admin-login,
+#chat-form,
+#spectate-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#admin-password,
+#chat-input {
+  min-width: 0;
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #cfd8dc;
+  border-radius: 7px;
+  background: white;
+  color: #263238;
+}
+
+#chat-messages {
+  height: 130px;
+  margin: 7px 0;
+  padding: 0;
+  overflow-y: auto;
+  border-top: 1px solid rgba(120, 144, 156, 0.2);
+  border-bottom: 1px solid rgba(120, 144, 156, 0.2);
+  list-style: none;
+}
+#chat-messages li {
+  padding: 3px 1px;
+  overflow-wrap: anywhere;
+}
+#chat-messages li.system {
+  color: #607d8b;
+  font-style: italic;
+}
+#chat-messages li.command-error {
+  color: #c62828;
+}
+
+#spectate-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(234, 239, 244, 0.82);
+  backdrop-filter: blur(4px);
+}
+.overlay.hidden {
+  display: none;
+}
+
+.panel {
+  width: min(360px, 90vw);
+  padding: 28px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16);
+  text-align: center;
+}
+.panel h1 {
+  margin: 0 0 7px;
+  font-size: 36px;
+  font-weight: 900;
+}
+.panel h2 {
+  margin: 0 0 8px;
+}
+.panel p {
+  color: #607d8b;
+  font-size: 14px;
+}
+.panel input {
+  width: 100%;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #cfd8dc;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.panel select {
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 11px;
+  border: 1px solid #cfd8dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #29333c;
+  font-size: 15px;
+}
+.panel label {
+  display: block;
+  color: #607d8b;
+  font-size: 12px;
+  text-align: left;
+}
+.panel button {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: #388fe5;
+  color: white;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.start-actions {
+  display: flex;
+  gap: 8px;
+}
+.start-actions button {
+  width: auto;
+  flex: 1;
+  padding-inline: 8px;
+}
+
+#status {
+  min-height: 18px;
+  margin-top: 10px;
+  color: #71838e;
+  font-size: 12px;
+}

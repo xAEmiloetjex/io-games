@@ -1,0 +1,65 @@
+# Server + lobby settings for the agar clone.
+
+[server]
+host = "0.0.0.0"
+port = 8000
+default_lobby = "arena"
+
+[admin]
+# Set a long, unique password to enable the /admin console. Empty disables it.
+password = "admin"
+
+[agario]
+default_arena = "arena"
+
+[[agario.arenas]]
+name = "arena"
+bots_per_lobby = 50
+max_players_per_lobby = 100
+death_mass_drop_percent = 40
+
+[[agario.arenas]]
+name = "casual"
+bots_per_lobby = 6
+max_players_per_lobby = 12
+death_mass_drop_percent = 60
+
+[[agario.arenas]]
+name = "duel"
+bots_per_lobby = 1
+max_players_per_lobby = 2
+
+[slitherio]
+default_arena = "classic"
+
+[[slitherio.arenas]]
+name = "classic"
+bots = 25
+max_players = 50
+
+[[slitherio.arenas]]
+name = "crowded"
+bots = 40
+max_players = 80
+
+[diepio]
+default_arena = "classic"
+
+[[diepio.arenas]]
+name = "classic"
+bots = 25
+max_players = 50
+
+[[diepio.arenas]]
+name = "skirmish"
+bots = 40
+max_players = 80
+
+[[diepio.arenas]]
+name = "crowded af"
+bots = 50
+max_players = 100
+
+[logging]
+# "info" or "debug" (debug logs every tick/state event).
+level = "info"

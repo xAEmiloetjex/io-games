@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Diep Clone</title>
+  <link rel="stylesheet" href="/diepio/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <a class="back" href="/">← Arcade</a>
+    <div class="brand">DIEP<span>clone</span></div>
+    <div id="score">Score: 0 · Level 1</div>
+    <div class="hint">Move: WASD · Aim: mouse · Shoot: click / Space</div>
+    <select id="arena-current" class="arena-current" aria-label="Switch arena" hidden></select>
+  </div>
+  <div id="leaderboard"><strong>Leaderboard</strong><ol id="lb-list"></ol></div>
+  <section id="chat-box" aria-label="Lobby chat">
+    <div class="chat-heading">
+      <strong>Lobby chat</strong>
+      <span id="admin-status" hidden>Admin locked</span>
+      <button id="admin-logout" type="button" hidden>Lock</button>
+    </div>
+    <p id="admin-hint" hidden>Unlock admin mode here, then enter commands in chat.</p>
+    <p id="chat-hint">Use <code>/spectate Player Name</code> or <code>/spectate @r</code>.</p>
+    <form id="admin-login" hidden>
+      <input id="admin-password" type="password" placeholder="Admin password" autocomplete="current-password" />
+      <button type="submit">Unlock</button>
+    </form>
+    <div id="spectate-controls" hidden>
+      <button id="spectate-prev" type="button" aria-label="Previous player">◀</button>
+      <span id="spectate-label"></span>
+      <button id="spectate-next" type="button" aria-label="Next player">▶</button>
+      <button id="spectate-exit" type="button">Exit</button>
+    </div>
+    <ul id="chat-messages" aria-live="polite" aria-label="Chat messages"></ul>
+    <form id="chat-form">
+      <input id="chat-input" type="text" maxlength="180" placeholder="Message or /command" autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </section>
+  <div id="start" class="overlay">
+    <div class="panel">
+      <h1>DIEP<span>clone</span></h1>
+      <p>Destroy shapes for score. Avoid enemy fire.</p>
+      <input id="name" maxlength="16" placeholder="Your name" autocomplete="off" />
+      <label for="arena">Arena</label>
+      <select id="arena"></select>
+      <div class="start-actions">
+        <button id="play" type="button">Play</button>
+        <button id="spectate-random" type="button">Spectate random</button>
+      </div>
+      <div id="status">Select an arena, then Play or Spectate.</div>
+    </div>
+  </div>
+  <div id="death" class="overlay hidden">
+    <div class="panel">
+      <h2>Tank destroyed!</h2>
+      <p id="death-msg">Respawn to rejoin the arena.</p>
+      <button id="respawn" type="button">Respawn</button>
+    </div>
+  </div>
+  <script src="/diepio/bundle.js"></script>
+</body>
+</html>
