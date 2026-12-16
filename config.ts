@@ -15,12 +15,14 @@ export interface GameArenaConfig {
   max_players: number;
 }
 
+export type GameEnabled = boolean | "dynamic";
+
 export interface Config {
   server: { host: string; port: number; default_lobby: string };
   admin: { password: string };
-  agario: { default_arena: string; arenas: LobbyConfig[] };
-  slitherio: { default_arena: string; arenas: GameArenaConfig[] };
-  diepio: { default_arena: string; arenas: GameArenaConfig[] };
+  agario: { enabled: GameEnabled; default_arena: string; arenas: LobbyConfig[] };
+  slitherio: { enabled: GameEnabled; default_arena: string; arenas: GameArenaConfig[] };
+  diepio: { enabled: GameEnabled; default_arena: string; arenas: GameArenaConfig[] };
   logging: { level: string };
   lobbies: LobbyConfig[];
 }
@@ -29,6 +31,7 @@ const raw = parse(configText) as {
   server?: { host?: string; port?: number; default_lobby?: string };
   admin?: { password?: string };
   agario?: {
+    enabled?: GameEnabled;
     default_arena?: string;
     arenas?: {
       name?: string;
@@ -38,12 +41,14 @@ const raw = parse(configText) as {
     }[];
   };
   slitherio?: {
+    enabled?: GameEnabled;
     default_arena?: string;
     bots?: number;
     max_players?: number;
     arenas?: { name?: string; bots?: number; max_players?: number }[];
   };
   diepio?: {
+    enabled?: GameEnabled;
     default_arena?: string;
     bots?: number;
     max_players?: number;
@@ -128,9 +133,19 @@ function gameArenas(
   return { default_arena: defaultArena, arenas };
 }
 
-const agario = { default_arena: defaultLobby, arenas: lobbies };
-const slitherio = gameArenas(raw.slitherio, 8, 50, "classic");
-const diepio = gameArenas(raw.diepio, 6, 50, "classic");
+const agario = {
+  enabled: raw.agario?.enabled ?? true,
+  default_arena: defaultLobby,
+  arenas: lobbies,
+};
+const slitherio = {
+  enabled: raw.slitherio?.enabled ?? true,
+  ...gameArenas(raw.slitherio, 8, 50, "classic"),
+};
+const diepio = {
+  enabled: raw.diepio?.enabled ?? true,
+  ...gameArenas(raw.diepio, 6, 50, "classic"),
+};
 
 export const config: Config = {
   server: {

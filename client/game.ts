@@ -239,6 +239,7 @@ async function loadLobbies(): Promise<void> {
       occupied: number;
       maxPlayers: number;
       default: boolean;
+      dynamic: boolean;
     }[];
     lobbySelect.replaceChildren();
     for (const lobby of lobbies) {
@@ -255,7 +256,7 @@ async function loadLobbies(): Promise<void> {
       lobbySelect.appendChild(option);
     }
     logger.info("lobbies:loaded", lobbies.length);
-    if (isAdminPage) {
+    if (isAdminPage || lobbies.some((lobby) => lobby.dynamic)) {
       connect(lobbySelect.value || "arena", "");
     } else {
       statusEl.textContent = "Ready";

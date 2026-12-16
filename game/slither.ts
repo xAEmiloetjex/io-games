@@ -108,15 +108,7 @@ export class SlitherWorld {
     });
 
     for (let i = 0; i < FOOD_TARGET; i++) this.foods.push(this.makeFood());
-    for (let i = 0; i < Math.min(botCount, maxPlayers); i++) {
-      const bot = this.createPlayer(
-        `sb${this.nextBotId++}`,
-        `Worm ${i + 1}`,
-        COLORS[i % COLORS.length],
-        true,
-      );
-      this.respawn(bot);
-    }
+    this.setBotCount(botCount);
   }
 
   get playerList(): SlitherPlayer[] {
@@ -145,6 +137,31 @@ export class SlitherWorld {
 
   activePlayerCount(): number {
     return this.playerList.filter((player) => player.alive).length;
+  }
+
+  /** Resize the bot roster, removing bots and freeing their player slots. */
+  setBotCount(count: number): void {
+    const target = Math.min(this.maxPlayers, Math.max(0, Math.floor(count)));
+    const bots = this.playerList.filter((player) => player.isBot);
+    while (bots.length > target) {
+      const bot = bots.pop()!;
+      const slot = this.playerSlots.get(bot.id);
+      if (slot === undefined) continue;
+      this.players.removeIdx(slot);
+      this.playerSlots.delete(bot.id);
+      this.freeSlots.push(slot);
+    }
+    while (bots.length < target) {
+      const id = this.nextBotId++;
+      const bot = this.createPlayer(
+        `sb${id}`,
+        `Worm ${id}`,
+        COLORS[(id - 1) % COLORS.length],
+        true,
+      );
+      this.respawn(bot);
+      bots.push(bot);
+    }
   }
 
   private evictHighestScoreBot(): boolean {

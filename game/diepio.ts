@@ -131,15 +131,7 @@ export class DiepWorld {
       this.room.emit("state:ready", this.snapshot()).catch(() => {});
     });
     for (let i = 0; i < MAX_SHAPES; i++) this.createShape(this.randomSides());
-    for (let i = 0; i < Math.min(botCount, maxPlayers); i++) {
-      const bot = this.createPlayer(
-        `db${this.nextBotId++}`,
-        `Tank ${i + 1}`,
-        COLORS[i % COLORS.length],
-        true,
-      );
-      this.respawnPlayer(bot);
-    }
+    this.setBotCount(botCount);
   }
 
   private randomSides(): number {
@@ -179,6 +171,34 @@ export class DiepWorld {
 
   activePlayerCount(): number {
     return this.playerList.filter((player) => player.alive).length;
+  }
+
+  /** Resize the bot roster, removing bots and freeing their player slots. */
+  setBotCount(count: number): void {
+    const target = Math.min(this.maxPlayers, Math.max(0, Math.floor(count)));
+    const bots = this.playerList.filter((player) => player.isBot);
+    while (bots.length > target) {
+      const bot = bots.pop()!;
+      const slot = this.playerSlots.get(bot.id);
+      if (slot === undefined) continue;
+      this.players.removeIdx(slot);
+      this.playerSlots.delete(bot.id);
+      this.freePlayerSlots.push(slot);
+      for (let i = this.bullets.length - 1; i >= 0; i--) {
+        if (this.bullets[i].ownerId === bot.id) this.bullets.splice(i, 1);
+      }
+    }
+    while (bots.length < target) {
+      const id = this.nextBotId++;
+      const bot = this.createPlayer(
+        `db${id}`,
+        `Tank ${id}`,
+        COLORS[(id - 1) % COLORS.length],
+        true,
+      );
+      this.respawnPlayer(bot);
+      bots.push(bot);
+    }
   }
 
   private evictHighestScoreBot(): boolean {

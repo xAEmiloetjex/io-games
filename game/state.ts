@@ -342,15 +342,7 @@ export class GameWorld {
     for (let i = 0; i < FOOD_COUNT; i++) this.foods.push(this.makeFood());
     for (let i = 0; i < 5; i++) this.viruses.push(this.makeVirus());
 
-    for (let i = 0; i < Math.min(botCount, maxPlayers); i++) {
-      const bot = this.createPlayer(
-        `p${this.nextPlayerId++}`,
-        `Bot ${i + 1}`,
-        pickColor(),
-        true,
-      );
-      bot.respawn(Date.now());
-    }
+    this.setBotCount(botCount);
   }
 
   private makeFood(value = 1, color = pickColor()): Food {
@@ -453,6 +445,27 @@ export class GameWorld {
 
   activePlayerCount(): number {
     return this.playerList.filter((player) => player.alive).length;
+  }
+
+  /** Resize the bot roster, removing bots and freeing their player slots. */
+  setBotCount(count: number): void {
+    const target = Math.min(this.maxPlayers, Math.max(0, Math.floor(count)));
+    const bots = this.playerList.filter((player) => player.isBot);
+    while (bots.length > target) {
+      const bot = bots.pop()!;
+      const slot = this.playerSlots.get(bot.id);
+      if (slot === undefined) continue;
+      for (const cell of bot.cellList) bot.removeCell(cell.id);
+      this.players.removeIdx(slot);
+      this.playerSlots.delete(bot.id);
+      this.freePlayerSlots.push(slot);
+    }
+    while (bots.length < target) {
+      const id = this.nextPlayerId++;
+      const bot = this.createPlayer(`p${id}`, `Bot ${id}`, pickColor(), true);
+      bot.respawn(Date.now());
+      bots.push(bot);
+    }
   }
 
   isFull(): boolean {

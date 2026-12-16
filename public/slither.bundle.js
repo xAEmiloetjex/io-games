@@ -1797,7 +1797,7 @@ bus.on("net:death", (data) => {
   deathOverlay.classList.remove("hidden");
   logger.info("net:death", message.killer);
 });
-function connect(name, arena, spectateRandom = false) {
+function connect(name, arena, spectateRandom = false, joinOnConnect = true) {
   pendingName = name;
   selectedArena = arena;
   connectedArena = arena;
@@ -1810,7 +1810,7 @@ function connect(name, arena, spectateRandom = false) {
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/slitherio/ws?arena=${encodeURIComponent(arena)}`);
   statusEl.textContent = "Connecting\u2026";
   socket.onopen = () => {
-    statusEl.textContent = "Connected \xB7 joining\u2026";
+    statusEl.textContent = joinOnConnect || spectateRandom ? "Connected \xB7 joining\u2026" : "Connected \xB7 waiting for Play or Spectate";
     if (isAdminPage) send({
       type: "adminChallengeRequest"
     });
@@ -1818,7 +1818,7 @@ function connect(name, arena, spectateRandom = false) {
       type: "command",
       command: "/spectate @r"
     });
-    else send({
+    else if (joinOnConnect) send({
       type: "join",
       name: pendingName
     });
@@ -2139,6 +2139,9 @@ async function loadArenas() {
         option.textContent = "classic";
         select.appendChild(option);
       }
+    }
+    if (arenas.some((arena) => arena.dynamic)) {
+      connect(nameInput.value || "Spectator", selectedArena, false, false);
     }
   } catch (error) {
     logger.warn("arenas:load failed", error);

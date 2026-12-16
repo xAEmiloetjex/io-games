@@ -316,12 +316,22 @@ function wireLobby(world: GameWorld): void {
 
   emitter.on("child::player:join", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (config.agario.enabled === "dynamic") {
+      const botCount = config.lobbies.find((lobby) => lobby.name === tag)?.bots_per_lobby ?? 0;
+      world.setBotCount(botCount);
+    }
     eventLogger.info(`[${tag}] player:join`, name);
     systemChat(world, `${name} joined the lobby.`);
   });
 
   emitter.on("child::player:leave", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (
+      config.agario.enabled === "dynamic" &&
+      ![...clients.values()].some((client) => client.lobby === world)
+    ) {
+      world.setBotCount(0);
+    }
     eventLogger.info(`[${tag}] player:leave`, name);
     systemChat(world, `${name} left the lobby.`);
   });
@@ -364,15 +374,17 @@ function wireLobby(world: GameWorld): void {
   }
 }
 
-for (const lobbyConfig of config.lobbies) {
-  const world = new GameWorld(
-    lobbyConfig.bots_per_lobby,
-    lobbyConfig.max_players_per_lobby,
-    lobbyConfig.name,
-    lobbyConfig.death_mass_drop_percent,
-  );
-  lobbies.set(world.name, world);
-  wireLobby(world);
+if (config.agario.enabled !== false) {
+  for (const lobbyConfig of config.lobbies) {
+    const world = new GameWorld(
+      config.agario.enabled === "dynamic" ? 0 : lobbyConfig.bots_per_lobby,
+      lobbyConfig.max_players_per_lobby,
+      lobbyConfig.name,
+      lobbyConfig.death_mass_drop_percent,
+    );
+    lobbies.set(world.name, world);
+    wireLobby(world);
+  }
 }
 
 export interface SlitherClient {
@@ -400,11 +412,21 @@ function wireSlitherWorld(arenaName: string, world: SlitherWorld): void {
   });
   world.emitter.on("child::player:join", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (config.slitherio.enabled === "dynamic") {
+      const botCount = config.slitherio.arenas.find((arena) => arena.name === arenaName)?.bots ?? 0;
+      world.setBotCount(botCount);
+    }
     eventLogger.info(`[slitherio/${arenaName}] player:join`, name);
     broadcastSlitherChat(world, `${name} joined the lobby.`);
   });
   world.emitter.on("child::player:leave", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (
+      config.slitherio.enabled === "dynamic" &&
+      ![...slitherClients.values()].some((client) => client.world === world)
+    ) {
+      world.setBotCount(0);
+    }
     eventLogger.info(`[slitherio/${arenaName}] player:leave`, name);
     broadcastSlitherChat(world, `${name} left the lobby.`);
   });
@@ -426,10 +448,15 @@ function wireSlitherWorld(arenaName: string, world: SlitherWorld): void {
   });
 }
 
-for (const arena of config.slitherio.arenas) {
-  const world = new SlitherWorld(arena.bots, arena.max_players);
-  slitherArenas.set(arena.name, world);
-  wireSlitherWorld(arena.name, world);
+if (config.slitherio.enabled !== false) {
+  for (const arena of config.slitherio.arenas) {
+    const world = new SlitherWorld(
+      config.slitherio.enabled === "dynamic" ? 0 : arena.bots,
+      arena.max_players,
+    );
+    slitherArenas.set(arena.name, world);
+    wireSlitherWorld(arena.name, world);
+  }
 }
 export const slitherWorld = slitherArenas.get(config.slitherio.default_arena)!;
 
@@ -607,6 +634,10 @@ function attachSlitherSocket(socket: WebSocket, arenaName: string): void {
     spectating: false,
   };
   slitherClients.set(client.id, client);
+  if (config.slitherio.enabled === "dynamic") {
+    const botCount = config.slitherio.arenas.find((entry) => entry.name === client.arena)?.bots ?? 0;
+    world.setBotCount(botCount);
+  }
   sendSlither(client, { type: "welcome", id: client.id, arena: client.arena });
   sendSlither(client, { type: "adminChallenge", nonce: client.adminNonce });
 
@@ -717,6 +748,12 @@ function attachSlitherSocket(socket: WebSocket, arenaName: string): void {
   socket.onclose = () => {
     slitherClients.delete(client.id);
     if (client.playerId) world.leave(client.playerId);
+    if (
+      config.slitherio.enabled === "dynamic" &&
+      ![...slitherClients.values()].some((other) => other.world === world)
+    ) {
+      world.setBotCount(0);
+    }
   };
 }
 
@@ -766,11 +803,21 @@ function wireDiepioWorld(arenaName: string, world: DiepWorld): void {
   });
   world.emitter.on("child::player:join", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (config.diepio.enabled === "dynamic") {
+      const botCount = config.diepio.arenas.find((arena) => arena.name === arenaName)?.bots ?? 0;
+      world.setBotCount(botCount);
+    }
     eventLogger.info(`[diepio/${arenaName}] player:join`, name);
     broadcastDiepioChat(world, `${name} joined the lobby.`);
   });
   world.emitter.on("child::player:leave", (data: unknown) => {
     const { name } = unwrap<{ id: string; name: string }>(data);
+    if (
+      config.diepio.enabled === "dynamic" &&
+      ![...diepioClients.values()].some((client) => client.world === world)
+    ) {
+      world.setBotCount(0);
+    }
     eventLogger.info(`[diepio/${arenaName}] player:leave`, name);
     broadcastDiepioChat(world, `${name} left the lobby.`);
   });
@@ -792,10 +839,15 @@ function wireDiepioWorld(arenaName: string, world: DiepWorld): void {
   });
 }
 
-for (const arena of config.diepio.arenas) {
-  const world = new DiepWorld(arena.bots, arena.max_players);
-  diepioArenas.set(arena.name, world);
-  wireDiepioWorld(arena.name, world);
+if (config.diepio.enabled !== false) {
+  for (const arena of config.diepio.arenas) {
+    const world = new DiepWorld(
+      config.diepio.enabled === "dynamic" ? 0 : arena.bots,
+      arena.max_players,
+    );
+    diepioArenas.set(arena.name, world);
+    wireDiepioWorld(arena.name, world);
+  }
 }
 export const diepioWorld = diepioArenas.get(config.diepio.default_arena)!;
 
@@ -952,6 +1004,10 @@ function attachDiepioSocket(socket: WebSocket, arenaName: string): void {
     spectating: false,
   };
   diepioClients.set(client.id, client);
+  if (config.diepio.enabled === "dynamic") {
+    const botCount = config.diepio.arenas.find((entry) => entry.name === client.arena)?.bots ?? 0;
+    world.setBotCount(botCount);
+  }
   sendDiepio(client, { type: "welcome", id: client.id, arena: client.arena });
   sendDiepio(client, { type: "adminChallenge", nonce: client.adminNonce });
 
@@ -1066,6 +1122,12 @@ function attachDiepioSocket(socket: WebSocket, arenaName: string): void {
   socket.onclose = () => {
     diepioClients.delete(client.id);
     if (client.playerId) world.leave(client.playerId);
+    if (
+      config.diepio.enabled === "dynamic" &&
+      ![...diepioClients.values()].some((other) => other.world === world)
+    ) {
+      world.setBotCount(0);
+    }
   };
 }
 
@@ -1082,6 +1144,10 @@ function attachSocket(socket: WebSocket, lobbyName: string): void {
     spectating: false,
   };
   clients.set(client.id, client);
+  if (config.agario.enabled === "dynamic") {
+    const botCount = config.lobbies.find((entry) => entry.name === lobby.name)?.bots_per_lobby ?? 0;
+    lobby.setBotCount(botCount);
+  }
 
   send(client, { type: "welcome", id: client.id, lobby: lobby.name });
   send(client, { type: "adminChallenge", nonce: client.adminNonce });
@@ -1220,14 +1286,32 @@ function attachSocket(socket: WebSocket, lobbyName: string): void {
       lobby.leave(client.playerId);
       client.playerId = undefined;
     }
+    if (
+      config.agario.enabled === "dynamic" &&
+      ![...clients.values()].some((other) => other.lobby === lobby)
+    ) {
+      lobby.setBotCount(0);
+    }
   };
   socket.onerror = () => { /* ignored; onclose cleans up */ };
 }
 
 /** Routes are declared through lib/Router.ts and consumed by Deno.serve. */
 const site: IRouter = router("/");
-site.get("/", () =>
-  new Response(homeHtml, { headers: { "content-type": "text/html; charset=utf-8" } }));
+site.get("/", () => {
+  const enabledGames: Record<string, boolean> = {
+    agario: config.agario.enabled !== false,
+    slitherio: config.slitherio.enabled !== false,
+    diepio: config.diepio.enabled !== false,
+  };
+  const body = homeHtml.replace(
+    /<a\b[^>]*data-game="([^"]+)"[^>]*>[\s\S]*?<\/a>/g,
+    (card, game: string) => enabledGames[game] ? card : "",
+  );
+  return new Response(body, {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+});
 site.get("/agario", () =>
   new Response(indexHtml, {
     headers: {
@@ -1323,6 +1407,7 @@ slitherApi.get("/arenas", () =>
     bots: slitherArenas.get(arena.name)?.stats().bots ?? 0,
     occupied: slitherArenas.get(arena.name)?.activePlayerCount() ?? 0,
     default: arena.name === config.slitherio.default_arena,
+    dynamic: config.slitherio.enabled === "dynamic",
   }))));
 const diepioApi: IRouter = router("/diepio/api");
 diepioApi.get("/arenas", () =>
@@ -1332,6 +1417,7 @@ diepioApi.get("/arenas", () =>
     bots: diepioArenas.get(arena.name)?.stats().bots ?? 0,
     occupied: diepioArenas.get(arena.name)?.activePlayerCount() ?? 0,
     default: arena.name === config.diepio.default_arena,
+    dynamic: config.diepio.enabled === "dynamic",
   }))));
 api.get("/health", () =>
   Response.json({
@@ -1349,6 +1435,7 @@ api.get("/lobbies", () =>
     occupied: world.activePlayerCount(),
     deathMassDropPercent: world.deathMassDropPercent,
     default: world.name === config.server.default_lobby,
+    dynamic: config.agario.enabled === "dynamic",
   }))));
 api.get("/stats", () => {
   const summary = [...lobbies.values()].map((world) => ({
@@ -1375,6 +1462,15 @@ function findRoute(pathname: string) {
 
 export function handler(req: Request): Response | Promise<Response> {
   const url = new URL(req.url);
+  const disabledGame = ([
+    ["/agario", config.agario.enabled],
+    ["/slitherio", config.slitherio.enabled],
+    ["/diepio", config.diepio.enabled],
+  ] as const).find(([prefix, enabled]) =>
+    enabled === false &&
+    (url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))
+  );
+  if (disabledGame) return new Response("Not found", { status: 404 });
 
   if (
     url.pathname === "/agario/ws" &&
@@ -1419,11 +1515,15 @@ Deno.unrefTimer(setInterval(() => {
   for (const world of lobbies.values()) {
     fire(world.emitter, "children::tick", { now: Date.now(), dt });
   }
-  for (const world of slitherArenas.values()) {
-    fire(world.emitter, "children::tick", { now: Date.now(), dt });
+  if (config.slitherio.enabled !== false) {
+    for (const world of slitherArenas.values()) {
+      fire(world.emitter, "children::tick", { now: Date.now(), dt });
+    }
   }
-  for (const world of diepioArenas.values()) {
-    fire(world.emitter, "children::tick", { now: Date.now(), dt });
+  if (config.diepio.enabled !== false) {
+    for (const world of diepioArenas.values()) {
+      fire(world.emitter, "children::tick", { now: Date.now(), dt });
+    }
   }
 }, 50));
 

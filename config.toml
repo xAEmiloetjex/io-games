@@ -10,6 +10,7 @@ default_lobby = "arena"
 password = "admin"
 
 [agario]
+enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "arena"
 
 [[agario.arenas]]
@@ -30,6 +31,7 @@ bots_per_lobby = 1
 max_players_per_lobby = 2
 
 [slitherio]
+enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "classic"
 
 [[slitherio.arenas]]
@@ -43,6 +45,7 @@ bots = 40
 max_players = 80
 
 [diepio]
+enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "classic"
 
 [[diepio.arenas]]

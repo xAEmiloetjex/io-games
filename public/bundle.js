@@ -1672,7 +1672,7 @@ async function loadLobbies() {
       lobbySelect.appendChild(option);
     }
     logger.info("lobbies:loaded", lobbies.length);
-    if (isAdminPage) {
+    if (isAdminPage || lobbies.some((lobby) => lobby.dynamic)) {
       connect(lobbySelect.value || "arena", "");
     } else {
       statusEl.textContent = "Ready";

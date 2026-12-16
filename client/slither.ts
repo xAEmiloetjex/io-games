@@ -547,7 +547,12 @@ bus.on("net:death", (data: unknown) => {
   logger.info("net:death", message.killer);
 });
 
-function connect(name: string, arena: string, spectateRandom = false): void {
+function connect(
+  name: string,
+  arena: string,
+  spectateRandom = false,
+  joinOnConnect = true,
+): void {
   pendingName = name;
   selectedArena = arena;
   connectedArena = arena;
@@ -562,10 +567,12 @@ function connect(name: string, arena: string, spectateRandom = false): void {
   );
   statusEl.textContent = "Connecting…";
   socket.onopen = () => {
-    statusEl.textContent = "Connected · joining…";
+    statusEl.textContent = joinOnConnect || spectateRandom
+      ? "Connected · joining…"
+      : "Connected · waiting for Play or Spectate";
     if (isAdminPage) send({ type: "adminChallengeRequest" });
     if (spectateRandom) send({ type: "command", command: "/spectate @r" });
-    else send({ type: "join", name: pendingName });
+    else if (joinOnConnect) send({ type: "join", name: pendingName });
   };
   socket.onclose = () => {
     statusEl.textContent = "Disconnected — refresh to reconnect";
@@ -860,6 +867,7 @@ async function loadArenas(): Promise<void> {
       occupied: number;
       max_players: number;
       default: boolean;
+      dynamic: boolean;
     }[];
     arenaSelect.replaceChildren();
     arenaCurrent.replaceChildren();
@@ -883,6 +891,9 @@ async function loadArenas(): Promise<void> {
         option.textContent = "classic";
         select.appendChild(option);
       }
+    }
+    if (arenas.some((arena) => arena.dynamic)) {
+      connect(nameInput.value || "Spectator", selectedArena, false, false);
     }
   } catch (error) {
     logger.warn("arenas:load failed", error);

@@ -33,6 +33,7 @@ default_lobby = "arena"
 password = "" # set a strong shared password for all game admin pages
 
 [agario]
+enabled = true # true, false, or "dynamic"
 default_arena = "arena"
 [[agario.arenas]]
 name = "arena"
@@ -50,6 +51,7 @@ bots_per_lobby = 1
 max_players_per_lobby = 2
 
 [slitherio]
+enabled = true # true, false, or "dynamic"
 default_arena = "classic"
 [[slitherio.arenas]]
 name = "classic"
@@ -61,6 +63,7 @@ bots = 18
 max_players = 80
 
 [diepio]
+enabled = true # true, false, or "dynamic"
 default_arena = "classic"
 [[diepio.arenas]]
 name = "classic"
@@ -80,6 +83,12 @@ entry creates an independent arena with configurable bots/player caps. Agar
 arenas also configure death-drop percentage. `HOST` / `PORT` override server
 settings. Each game page has an arena selector; live arena lists are available
 at `/agario/api/lobbies`, `/slitherio/api/arenas`, and `/diepio/api/arenas`.
+Set a game's `enabled` option to `false` to skip creating and ticking its
+arenas, hide it from the home page, and disable its routes. Use `"dynamic"` to
+keep the game available but create its configured bots when someone loads its
+game page and keep them while a human remains connected to the selected arena.
+The bots are removed when the last connection closes and return when someone
+loads the game again. All games are enabled by default.
 Configured bot counts are arena bot caps and keep arenas active with few human
 players. Player caps count humans and bots together; when a full arena receives
 a human join, it evicts the highest-score bot first. Bots respawn when slots

@@ -532,7 +532,33 @@ Deno.test("config.toml creates multiple lobbies with their own limits", async ()
   for (const lobby of config.lobbies) {
     const entry = list.find((l: { name: string }) => l.name === lobby.name);
     assertEquals(entry?.maxPlayers, lobby.max_players_per_lobby);
-    assertEquals(entry?.bots, lobby.bots_per_lobby);
+    assertEquals(
+      entry?.bots,
+      config.agario.enabled === "dynamic" ? 0 : lobby.bots_per_lobby,
+    );
     assertEquals(entry?.deathMassDropPercent, lobby.death_mass_drop_percent);
+  }
+});
+
+Deno.test("game worlds can remove and restore bots without removing humans", () => {
+  const agar = new GameWorld(0, 5);
+  const slither = new SlitherWorld(0, 5);
+  const diep = new DiepWorld(0, 5);
+
+  const worlds = [
+    { world: agar, join: () => agar.join("dynamic-agar-human", "Human") },
+    { world: slither, join: () => slither.join("dynamic-slither-human", "Human") },
+    { world: diep, join: () => diep.join("dynamic-diep-human", "Human") },
+  ];
+
+  for (const { world, join } of worlds) {
+    world.setBotCount(2);
+    assertEquals(world.playerList.filter((player) => player.isBot).length, 2);
+    join();
+    world.setBotCount(0);
+    assertEquals(world.playerList.filter((player) => player.isBot).length, 0);
+    assertEquals(world.playerList.filter((player) => !player.isBot).length, 1);
+    world.setBotCount(2);
+    assertEquals(world.playerList.filter((player) => player.isBot).length, 2);
   }
 });
