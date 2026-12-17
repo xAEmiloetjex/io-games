@@ -49,13 +49,26 @@ body {
       border-color: #455a64;
     }
 
+    #debug-toggle {
+      background: rgba(30, 40, 52, .95);
+      color: #eceff1;
+      border-color: #455a64;
+    }
+
     #actions button,
-    #chat-box button {
+    #chat-box button,
+    #chat-show {
       background: #546e7a;
     }
 
     #chat-box {
       background: rgba(20, 28, 38, .96);
+      color: #eceff1;
+    }
+
+    #debug-panel {
+      background: rgba(20, 28, 38, .96);
+      border-color: rgba(255, 255, 255, .1);
       color: #eceff1;
     }
 
@@ -94,6 +107,10 @@ body {
   }
 
   &.player-dead #chat-box {
+    z-index: 6;
+  }
+
+  &.player-dead #chat-show {
     z-index: 6;
   }
 }
@@ -209,6 +226,67 @@ body {
   }
 }
 
+#debug-toggle {
+  position: fixed;
+  z-index: 4;
+  bottom: 18px;
+  left: 16px;
+  pointer-events: auto;
+  padding: 7px 11px;
+  border: 1px solid rgba(0, 0, 0, .12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .9);
+  color: $slate;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .12);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#debug-panel {
+  position: fixed;
+  z-index: 4;
+  bottom: 58px;
+  left: 16px;
+  width: min(270px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, .1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .16);
+  color: $text;
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  &[hidden] {
+    display: none;
+  }
+
+  strong {
+    font: 700 12px system-ui, sans-serif;
+  }
+
+  dl {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 0;
+  }
+
+  dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  dt {
+    color: $muted;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+}
+
 #chat-box {
   position: fixed;
   z-index: 3;
@@ -258,7 +336,9 @@ body {
 #admin-logout,
 #admin-login button,
 #chat-form button,
-#spectate-controls button {
+#spectate-controls button,
+#chat-hide,
+#chat-show {
   border: 0;
   border-radius: 7px;
   padding: 7px 9px;
@@ -266,6 +346,21 @@ body {
   color: white;
   font-weight: 700;
   cursor: pointer;
+}
+
+#chat-show {
+  position: fixed;
+  z-index: 4;
+  right: 16px;
+  bottom: 18px;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+#chat-hide {
+  white-space: nowrap;
 }
 
 #admin-hint {
@@ -459,4 +554,22 @@ body {
   cursor: pointer;
   font-size: 11px;
   font-weight: 700;
+}
+
+#pwa-install {
+  display: block;
+  pointer-events: auto;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #75dfa1;
+  color: #10251a;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+
+  &[hidden] {
+    display: none;
+  }
 }

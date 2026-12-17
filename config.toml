@@ -75,5 +75,5 @@ bots = 50
 max_players = 100
 
 [logging]
-# "info" or "debug" (debug logs every tick/state event).
+# "debug", "info", "warn", "error", or "silent" (warnings and errors only).
 level = "info"

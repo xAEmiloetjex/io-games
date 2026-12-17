@@ -3,6 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#18232e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Arcade" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>Arcade</title>
   <style>
     * { box-sizing: border-box; }
@@ -27,12 +33,21 @@
     .agar strong { color: #ff916f; }
     .slither strong { color: #75e2a2; }
     .diep strong { color: #68b7ff; }
+    #pwa-install {
+      margin: 0 0 14px; padding: 11px 18px; border: 0; border-radius: 10px;
+      background: #75dfa1; color: #10251a; font: inherit; font-weight: 800;
+      cursor: pointer;
+    }
+    #pwa-install[hidden] { display: none; }
+    .install-help { margin: 0 0 24px; font-size: 13px; }
   </style>
 </head>
 <body>
   <main>
     <h1>Arcade</h1>
     <p>Pick a game and jump into a lobby.</p>
+    <button id="pwa-install" type="button" hidden>Install app</button>
+    <p class="install-help">On iPhone or iPad, use Share → Add to Home Screen to install.</p>
     <nav>
       <a class="agar" data-game="agario" href="/agario">
         <strong>Agar.io</strong>
@@ -48,5 +63,6 @@
       </a>
     </nav>
   </main>
+  <script src="/pwa.js" defer></script>
 </body>
 </html>

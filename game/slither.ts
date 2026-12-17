@@ -224,6 +224,13 @@ export class SlitherWorld {
     return previous;
   }
 
+  killPlayer(id: string, killerName = "an admin"): boolean {
+    const player = this.getPlayer(id);
+    if (!player?.alive) return false;
+    this.kill(player, null, killerName);
+    return true;
+  }
+
   join(id: string, rawName: string): SlitherPlayer | null {
     const existing = this.getPlayer(id);
     if (existing) {
@@ -451,7 +458,11 @@ export class SlitherWorld {
     }
   }
 
-  private kill(player: SlitherPlayer, killer: SlitherPlayer | null): void {
+  private kill(
+    player: SlitherPlayer,
+    killer: SlitherPlayer | null,
+    killerNameOverride?: string,
+  ): void {
     if (!player.alive) return;
     player.alive = false;
     player.respawnAt = player.isBot ? Date.now() + 3000 : Infinity;
@@ -464,9 +475,13 @@ export class SlitherWorld {
     this.fire("player:died", {
       id: player.id,
       name: player.name,
-      killerName: killer?.name ?? "the arena",
+      killerName: killerNameOverride ?? killer?.name ?? "the arena",
     });
-    this.logger.info("player:died", player.name, killer?.name ?? "the arena");
+    this.logger.info(
+      "player:died",
+      player.name,
+      killerNameOverride ?? killer?.name ?? "the arena",
+    );
   }
 
   update(now: number, dt: number): void {

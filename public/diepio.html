@@ -3,6 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#18232e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Arcade" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>Diep Clone</title>
   <link rel="stylesheet" href="/diepio/style.css" />
 </head>
@@ -13,6 +19,7 @@
     <div class="brand">DIEP<span>clone</span></div>
     <div id="score">Score: 0 · Level 1</div>
     <div class="hint">Move: WASD · Aim: mouse · Shoot: click / Space</div>
+    <button id="pwa-install" type="button" hidden>Install app</button>
     <select id="arena-current" class="arena-current" aria-label="Switch arena" hidden></select>
   </div>
   <div id="leaderboard"><strong>Leaderboard</strong><ol id="lb-list"></ol></div>
@@ -21,9 +28,10 @@
       <strong>Lobby chat</strong>
       <span id="admin-status" hidden>Admin locked</span>
       <button id="admin-logout" type="button" hidden>Lock</button>
+      <button id="chat-hide" type="button">Hide chat</button>
     </div>
-    <p id="admin-hint" hidden>Unlock admin mode here, then enter commands in chat.</p>
-    <p id="chat-hint">Use <code>/spectate Player Name</code> or <code>/spectate @r</code>.</p>
+    <p id="admin-hint" hidden>Unlock admin mode here. Admins can use <code>/kill &lt;name|@r&gt;</code> and <code>/b message</code>.</p>
+    <p id="chat-hint">Use <code>/spec Player Name</code> or <code>/spec @r</code>; admins can use <code>/b message</code>.</p>
     <form id="admin-login" hidden>
       <input id="admin-password" type="password" placeholder="Admin password" autocomplete="current-password" />
       <button type="submit">Unlock</button>
@@ -40,6 +48,7 @@
       <button type="submit">Send</button>
     </form>
   </section>
+  <button id="chat-show" type="button" hidden>Show chat</button>
   <div id="start" class="overlay">
     <div class="panel">
       <h1>DIEP<span>clone</span></h1>
@@ -62,5 +71,6 @@
     </div>
   </div>
   <script src="/diepio/bundle.js"></script>
+  <script src="/pwa.js" defer></script>
 </body>
 </html>

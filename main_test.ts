@@ -17,6 +17,36 @@ import { EventEmitter } from "./lib/std/ddrm/Events_3.ts";
 import { GameWorld } from "./game/state.ts";
 import { SlitherWorld } from "./game/slither.ts";
 import { DiepWorld } from "./game/diepio.ts";
+import { Logger } from "./lib/std/ddrm/logger.ts";
+import { Logger as RouterLogger } from "./lib/shared/logger.ts";
+import { configureLogging } from "./logging.ts";
+
+Deno.test("silent logging keeps warnings and errors but suppresses routine output", () => {
+  const output: unknown[][] = [];
+  const routerOutput: unknown[][] = [];
+  const logger = new Logger("test", {
+    log: (...args: unknown[]) => output.push(args),
+  } as unknown as Console);
+  const routerLogger = new RouterLogger("test", {
+    log: (...args: unknown[]) => routerOutput.push(args),
+  } as unknown as Console);
+  try {
+    configureLogging("silent");
+    logger.debug("debug");
+    logger.info("info");
+    logger.http("http");
+    logger.warn("warning");
+    logger.error("error");
+    routerLogger.debug("debug");
+    routerLogger.info("info");
+    routerLogger.warn("warning");
+    routerLogger.error("error");
+    assertEquals(output.length, 2);
+    assertEquals(routerOutput.length, 2);
+  } finally {
+    configureLogging(config.logging.level);
+  }
+});
 
 Deno.test("serves a game selector at /", async () => {
   const res = handler(new Request("http://localhost/"));
@@ -36,6 +66,9 @@ Deno.test("/agario/admin serves the Agar game with chat-based admin controls", a
   const body = await res.text();
   assertStringIncludes(body, "id=\"game\"");
   assertStringIncludes(body, "id=\"chat-box\"");
+  assertStringIncludes(body, "id=\"chat-hide\"");
+  assertStringIncludes(body, "id=\"chat-show\"");
+  assertStringIncludes(body, "rel=\"manifest\"");
   assertStringIncludes(body, "id=\"chat-input\"");
   assertStringIncludes(body, "id=\"admin-password\"");
   assertStringIncludes(body, "id=\"spectate-random\"");
@@ -52,6 +85,9 @@ Deno.test("/slitherio/admin serves Slither with the same admin/chat controls", a
   const body = await res.text();
   assertEquals(res.status, 200);
   assertStringIncludes(body, "id=\"chat-box\"");
+  assertStringIncludes(body, "id=\"chat-hide\"");
+  assertStringIncludes(body, "id=\"chat-show\"");
+  assertStringIncludes(body, "rel=\"manifest\"");
   assertStringIncludes(body, "id=\"admin-password\"");
   assertStringIncludes(body, "id=\"start\"");
   assertStringIncludes(body, "id=\"arena\"");
@@ -68,6 +104,9 @@ Deno.test("/diepio/admin serves the Diep game with shared admin/chat controls", 
   const body = await res.text();
   assertEquals(res.status, 200);
   assertStringIncludes(body, "id=\"chat-box\"");
+  assertStringIncludes(body, "id=\"chat-hide\"");
+  assertStringIncludes(body, "id=\"chat-show\"");
+  assertStringIncludes(body, "rel=\"manifest\"");
   assertStringIncludes(body, "id=\"admin-password\"");
   assertStringIncludes(body, "id=\"arena\"");
   assertStringIncludes(body, "id=\"start\"");
@@ -126,12 +165,21 @@ Deno.test("admin commands require authorization and set a named player's mass", 
   handleAdminCommand(client, "/mass set Test_Target 500");
   assertEquals(player.mass, 20);
   assertEquals(sent.at(-1)?.ok, false);
+  handleAdminCommand(client, "/b unauthorized");
+  assertEquals(sent.at(-1)?.ok, false);
 
   client.admin = true;
+  handleAdminCommand(client, "/b Server maintenance soon");
+  assertEquals(sent.at(-1)?.ok, true);
+  assertStringIncludes(String(sent.at(-1)?.message), "Broadcast sent");
   handleAdminCommand(client, "/mass set Test_Target 500");
   assertEquals(Math.round(player.mass), 500);
   assertEquals(sent.at(-1)?.ok, true);
   assertStringIncludes(String(sent.at(-1)?.message), "500");
+  handleAdminCommand(client, "/kill Test_Target");
+  assertEquals(player.alive, false);
+  assertEquals(sent.at(-1)?.ok, true);
+  assertStringIncludes(String(sent.at(-1)?.message), "Test Target");
 });
 
 Deno.test("spectate is a public command and resolves names with spaces", () => {
@@ -153,7 +201,7 @@ Deno.test("spectate is a public command and resolves names with spaces", () => {
     },
   } as unknown as Parameters<typeof handleAdminCommand>[0];
 
-  handleAdminCommand(client, "/spectate Test_Target");
+  handleAdminCommand(client, "/spec Test_Target");
   assertEquals(sent.at(-1)?.ok, true);
   assertEquals((sent.at(-1)?.spectate as { id: string }).id, "spectate-target");
   assertEquals((sent.at(-1)?.spectate as { name: string }).name, "Test Target");
@@ -162,16 +210,19 @@ Deno.test("spectate is a public command and resolves names with spaces", () => {
   assertEquals(world.getPlayer(client.playerId)?.dirY, 0);
   assertStringIncludes(String(sent.at(-1)?.message), "Now spectating");
 
-  handleAdminCommand(client, "/spectate @r");
+  handleAdminCommand(client, "/spec @r");
   assertEquals((sent.at(-1)?.spectate as { id: string }).id, "spectate-other");
 
-  handleAdminCommand(client, "/spectate off");
+  handleAdminCommand(client, "/spec off");
   assertEquals(client.spectating, false);
   assertEquals(sent.at(-1)?.spectate, null);
 });
 
 Deno.test("serves the client assets", async () => {
   for (const [path, type] of [
+    ["/pwa.js", "text/javascript"],
+    ["/sw.js", "text/javascript"],
+    ["/manifest.webmanifest", "application/manifest+json"],
     ["/agario/bundle.js", "text/javascript"],
     ["/agario/style.css", "text/css"],
     ["/slitherio/bundle.js", "text/javascript"],
@@ -183,6 +234,25 @@ Deno.test("serves the client assets", async () => {
     assertStringIncludes(res.headers.get("content-type") ?? "", type);
     assertEquals((await res.text()).length > 100, true);
   }
+});
+
+Deno.test("PWA manifest and app icons are served with installable metadata", async () => {
+  const manifestResponse = handler(new Request("http://localhost/manifest.webmanifest"));
+  const manifest = await manifestResponse.json() as {
+    name: string;
+    start_url: string;
+    display: string;
+    icons: { src: string; sizes: string }[];
+  };
+  assertEquals(manifest.name, "Amberkitty Arcade");
+  assertEquals(manifest.start_url, "/");
+  assertEquals(manifest.display, "standalone");
+  assertEquals(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512"]);
+
+  const iconResponse = handler(new Request("http://localhost/icons/icon-192.png"));
+  assertEquals(iconResponse.headers.get("content-type"), "image/png");
+  const iconBytes = new Uint8Array(await iconResponse.arrayBuffer());
+  assertEquals(Array.from(iconBytes.slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
 });
 
 Deno.test("client bundle reuses lib utilities", async () => {
@@ -315,12 +385,24 @@ Deno.test("Slither mass commands are protected and adjust snake score and length
   handleSlitherCommand(client, "/mass set Slither_Target 99");
   assertEquals(sent.at(-1)?.ok, false);
   assertEquals(player!.score, 0);
+  handleSlitherCommand(client, "/b unauthorized");
+  assertEquals(sent.at(-1)?.ok, false);
 
   client.admin = true;
+  handleSlitherCommand(client, "/b Arena maintenance");
+  assertEquals(sent.at(-1)?.ok, true);
+  assertStringIncludes(String(sent.at(-1)?.message), "Broadcast sent");
+  handleSlitherCommand(client, "/spec Slither_Target");
+  assertEquals(sent.at(-1)?.ok, true);
+  assertEquals((sent.at(-1)?.spectate as { id: string }).id, player!.id);
+  handleSlitherCommand(client, "/spectate off");
   handleSlitherCommand(client, "/mass set Slither_Target 99");
   assertEquals(player!.score, 99);
   assertEquals(player!.segments.length, 113);
   assertEquals(player!.bodyWidth > 23, true);
+  assertEquals(sent.at(-1)?.ok, true);
+  handleSlitherCommand(client, "/kill Slither_Target");
+  assertEquals(player!.alive, false);
   assertEquals(sent.at(-1)?.ok, true);
   slitherWorld.leave(player!.id);
 });
@@ -480,10 +562,22 @@ Deno.test("Diep mass command requires admin and sets tank score/level", () => {
   handleDiepioCommand(client, "/mass set Diep_Target 300");
   assertEquals(sent.at(-1)?.ok, false);
   assertEquals(player!.score, 0);
+  handleDiepioCommand(client, "/b unauthorized");
+  assertEquals(sent.at(-1)?.ok, false);
   client.admin = true;
+  handleDiepioCommand(client, "/b Arena maintenance");
+  assertEquals(sent.at(-1)?.ok, true);
+  assertStringIncludes(String(sent.at(-1)?.message), "Broadcast sent");
+  handleDiepioCommand(client, "/spec Diep_Target");
+  assertEquals(sent.at(-1)?.ok, true);
+  assertEquals((sent.at(-1)?.spectate as { id: string }).id, player!.id);
+  handleDiepioCommand(client, "/spectate off");
   handleDiepioCommand(client, "/mass set Diep_Target 300");
   assertEquals(player!.score, 300);
   assertEquals(player!.level, 4);
+  assertEquals(sent.at(-1)?.ok, true);
+  handleDiepioCommand(client, "/kill Diep_Target");
+  assertEquals(player!.alive, false);
   assertEquals(sent.at(-1)?.ok, true);
   diepioWorld.leave(player!.id);
 });

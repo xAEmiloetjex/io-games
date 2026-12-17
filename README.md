@@ -81,7 +81,7 @@ bots = 12
 max_players = 80
 
 [logging]
-level = "info"   # "debug" also logs every tick/state event
+level = "info"   # debug, info, warn, error, or silent (warnings/errors only)
 ```
 
 Each `[[agario.arenas]]`, `[[slitherio.arenas]]`, and `[[diepio.arenas]]`

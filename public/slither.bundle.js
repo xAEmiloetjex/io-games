@@ -1311,6 +1311,8 @@ var scoreEl = el("score");
 var deathMsg = el("death-msg");
 var leaderboard = el("lb-list");
 var chatBox = el("chat-box");
+var chatHide = el("chat-hide");
+var chatShow = el("chat-show");
 var chatMessages = el("chat-messages");
 var chatInput = el("chat-input");
 var chatForm = el("chat-form");
@@ -1325,6 +1327,14 @@ var isAdminPage = location.pathname === "/slitherio/admin";
 adminStatus.hidden = !isAdminPage;
 adminHint.hidden = !isAdminPage;
 adminLogin.hidden = !isAdminPage;
+chatHide.addEventListener("click", () => {
+  chatBox.hidden = true;
+  chatShow.hidden = false;
+});
+chatShow.addEventListener("click", () => {
+  chatBox.hidden = false;
+  chatShow.hidden = true;
+});
 var logger = new Logger(`Slither/Client:${mkRandStr2(6, "0123456789abcdef")}`);
 var bus = new EventEmitter();
 var net = new EventEmitter();

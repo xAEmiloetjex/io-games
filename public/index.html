@@ -3,6 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#18232e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Arcade" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <title>Agar Clone</title>
   <link rel="stylesheet" href="/agario/style.css" />
 </head>
@@ -14,6 +20,7 @@
     <div id="mass">Mass: —</div>
     <div class="hint">Move: mouse &nbsp;·&nbsp; Split: Space &nbsp;·&nbsp; Eject: W</div>
     <button id="theme-btn" class="theme-toggle" type="button">Dark mode</button>
+    <button id="pwa-install" type="button" hidden>Install app</button>
   </div>
 
   <div id="leaderboard">
@@ -26,14 +33,28 @@
     <button id="eject-btn" type="button">Eject <small>W</small></button>
   </div>
 
+  <button id="debug-toggle" type="button" aria-controls="debug-panel" aria-expanded="false">Debug</button>
+  <section id="debug-panel" aria-label="Game diagnostics" hidden>
+    <strong>Diagnostics</strong>
+    <dl>
+      <div><dt>FPS</dt><dd id="debug-fps">—</dd></div>
+      <div><dt>Ping</dt><dd id="debug-ping">—</dd></div>
+      <div><dt>Up</dt><dd id="debug-up">—</dd></div>
+      <div><dt>Down</dt><dd id="debug-down">—</dd></div>
+      <div><dt>Connection</dt><dd id="debug-connection">—</dd></div>
+      <div><dt>Queued</dt><dd id="debug-queued">—</dd></div>
+    </dl>
+  </section>
+
   <section id="chat-box" aria-label="Lobby chat">
     <div class="chat-heading">
       <strong>Lobby chat</strong>
       <span id="admin-status" hidden>Admin locked</span>
       <button id="admin-logout" type="button" hidden>Lock</button>
+      <button id="chat-hide" type="button">Hide chat</button>
     </div>
-    <p id="admin-hint" hidden>Unlock admin mode here, then enter commands in chat.</p>
-    <p id="chat-hint">Use <code>/spectate Player Name</code> or <code>/spectate @r</code>; use arrows to switch, or Exit to return.</p>
+    <p id="admin-hint" hidden>Unlock admin mode here. Admins can use <code>/kill &lt;name|@r&gt;</code> and <code>/b message</code>.</p>
+    <p id="chat-hint">Use <code>/spec Player Name</code> or <code>/spec @r</code>; admins can use <code>/b message</code>.</p>
     <form id="admin-login" hidden>
       <input id="admin-password" type="password" placeholder="Admin password" autocomplete="current-password" />
       <button type="submit">Unlock</button>
@@ -50,6 +71,7 @@
       <button type="submit">Send</button>
     </form>
   </section>
+  <button id="chat-show" type="button" hidden>Show chat</button>
 
   <div id="start" class="overlay">
     <div class="panel">
@@ -75,5 +97,6 @@
   </div>
 
   <script src="/agario/bundle.js"></script>
+  <script src="/pwa.js" defer></script>
 </body>
 </html>

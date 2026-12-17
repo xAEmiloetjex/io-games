@@ -33,6 +33,8 @@ const scoreEl = el("score");
 const deathMsg = el("death-msg");
 const leaderboard = el<HTMLOListElement>("lb-list");
 const chatBox = el<HTMLElement>("chat-box");
+const chatHide = el<HTMLButtonElement>("chat-hide");
+const chatShow = el<HTMLButtonElement>("chat-show");
 const chatMessages = el<HTMLUListElement>("chat-messages");
 const chatInput = el<HTMLInputElement>("chat-input");
 const chatForm = el<HTMLFormElement>("chat-form");
@@ -47,6 +49,14 @@ const isAdminPage = location.pathname === "/slitherio/admin";
 adminStatus.hidden = !isAdminPage;
 adminHint.hidden = !isAdminPage;
 adminLogin.hidden = !isAdminPage;
+chatHide.addEventListener("click", () => {
+  chatBox.hidden = true;
+  chatShow.hidden = false;
+});
+chatShow.addEventListener("click", () => {
+  chatBox.hidden = false;
+  chatShow.hidden = true;
+});
 
 interface Point {
   x: number;

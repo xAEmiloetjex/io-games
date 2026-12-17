@@ -32,6 +32,17 @@ const massEl = el("mass");
 const lbList = el("lb-list");
 const deathMsg = el("death-msg");
 const themeBtn = el<HTMLButtonElement>("theme-btn");
+const debugToggle = el<HTMLButtonElement>("debug-toggle");
+const debugPanel = el<HTMLElement>("debug-panel");
+const debugFps = el<HTMLElement>("debug-fps");
+const debugPing = el<HTMLElement>("debug-ping");
+const debugUp = el<HTMLElement>("debug-up");
+const debugDown = el<HTMLElement>("debug-down");
+const debugConnection = el<HTMLElement>("debug-connection");
+const debugQueued = el<HTMLElement>("debug-queued");
+const chatBox = el<HTMLElement>("chat-box");
+const chatHide = el<HTMLButtonElement>("chat-hide");
+const chatShow = el<HTMLButtonElement>("chat-show");
 const lobbySelect = el<HTMLSelectElement>("lobby");
 const chatMessages = el<HTMLUListElement>("chat-messages");
 const chatInput = el<HTMLInputElement>("chat-input");
@@ -206,6 +217,18 @@ let pendingEject = false;
 
 const protocol = location.protocol === "https:" ? "wss" : "ws";
 let ws: WebSocket | null = null;
+const networkEncoder = new TextEncoder();
+let bytesSent = 0;
+let bytesReceived = 0;
+let messagesSent = 0;
+let messagesReceived = 0;
+let networkSampleAt = performance.now();
+let frameCount = 0;
+let fpsValue = 0;
+let fpsSampleAt = performance.now();
+let pingSequence = 0;
+let pendingPing: { id: number; startedAt: number } | null = null;
+let pingMs: number | null = null;
 let selectedLobby: string | null = null;
 let adminNonce: string | null = null;
 let adminActive = false;
@@ -228,6 +251,14 @@ setTheme(settings.Get("theme") === "dark");
 themeBtn.addEventListener("click", () => {
   logger.info("ui:theme", !darkMode);
   setTheme(!darkMode);
+});
+chatHide.addEventListener("click", () => {
+  chatBox.hidden = true;
+  chatShow.hidden = false;
+});
+chatShow.addEventListener("click", () => {
+  chatBox.hidden = false;
+  chatShow.hidden = true;
 });
 
 async function loadLobbies(): Promise<void> {
@@ -269,7 +300,11 @@ async function loadLobbies(): Promise<void> {
 loadLobbies();
 
 function send(payload: unknown): void {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const serialized = JSON.stringify(payload);
+  ws.send(serialized);
+  bytesSent += networkEncoder.encode(serialized).byteLength;
+  messagesSent++;
 }
 async function adminProof(password: string, nonce: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -293,6 +328,8 @@ function join(name: string): void {
 function connect(lobbyName: string, name: string, spectateRandom = false): void {
   pendingName = spectateRandom ? "" : name;
   selectedLobby = lobbyName;
+  pendingPing = null;
+  pingMs = null;
   state = null;
   me = null;
   dead = false;
@@ -332,6 +369,8 @@ function connect(lobbyName: string, name: string, spectateRandom = false): void 
     }
   };
   ws.onclose = () => {
+    pendingPing = null;
+    pingMs = null;
     logger.warn("net:close", lobbyName);
     statusEl.textContent = `Disconnected from ${lobbyName}`;
     startOverlay.classList.remove("hidden");
@@ -343,15 +382,72 @@ function connect(lobbyName: string, name: string, spectateRandom = false): void 
     if (isAdminPage) adminStatus.textContent = "Disconnected. Play to reconnect.";
   };
   ws.onmessage = (event) => {
+    const raw = String(event.data);
+    bytesReceived += networkEncoder.encode(raw).byteLength;
+    messagesReceived++;
     let msg: Record<string, unknown>;
     try {
-      msg = JSON.parse(String(event.data));
+      msg = JSON.parse(raw);
     } catch {
+      return;
+    }
+    if (msg.type === "debugPong") {
+      if (pendingPing && msg.id === pendingPing.id) {
+        pingMs = performance.now() - pendingPing.startedAt;
+        pendingPing = null;
+      }
       return;
     }
     emitNet("message", msg);
   };
 }
+
+function formatTraffic(bytesPerSecond: number, messagesPerSecond: number): string {
+  const rate = bytesPerSecond >= 1024
+    ? `${(bytesPerSecond / 1024).toFixed(1)} KiB/s`
+    : `${Math.round(bytesPerSecond)} B/s`;
+  return `${rate} · ${messagesPerSecond.toFixed(1)} msg/s`;
+}
+
+debugToggle.addEventListener("click", () => {
+  debugPanel.hidden = !debugPanel.hidden;
+  debugToggle.setAttribute("aria-expanded", String(!debugPanel.hidden));
+});
+
+setInterval(() => {
+  const now = performance.now();
+  const elapsed = Math.max(1, now - networkSampleAt);
+  debugUp.textContent = formatTraffic(
+    bytesSent * 1000 / elapsed,
+    messagesSent * 1000 / elapsed,
+  );
+  debugDown.textContent = formatTraffic(
+    bytesReceived * 1000 / elapsed,
+    messagesReceived * 1000 / elapsed,
+  );
+  bytesSent = bytesReceived = messagesSent = messagesReceived = 0;
+  networkSampleAt = now;
+
+  if (debugPanel.hidden || !ws || ws.readyState !== WebSocket.OPEN) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) pendingPing = null;
+  } else {
+    if (pendingPing && now - pendingPing.startedAt > 3000) pendingPing = null;
+    if (!pendingPing) {
+      const id = ++pingSequence;
+      pendingPing = { id, startedAt: now };
+      send({ type: "debugPing", id });
+    }
+  }
+
+  debugFps.textContent = fpsValue > 0 ? `${fpsValue.toFixed(1)} FPS` : "—";
+  debugPing.textContent = pingMs === null ? "—" : `${pingMs.toFixed(0)} ms`;
+  debugConnection.textContent = ws?.readyState === WebSocket.OPEN
+    ? "Connected"
+    : "Disconnected";
+  debugQueued.textContent = ws?.readyState === WebSocket.OPEN
+    ? `${ws.bufferedAmount} B`
+    : "—";
+}, 500);
 
 // Parent-root listeners. Every one logs via lib/std/ddrm/logger.ts.
 bus.on("child::message", (data: unknown) => {
@@ -759,6 +855,12 @@ function drawCell(cell: CellView, player: PlayerView, isMine: boolean): void {
 }
 
 function render(now: number): void {
+  frameCount++;
+  if (now - fpsSampleAt >= 500) {
+    fpsValue = frameCount * 1000 / (now - fpsSampleAt);
+    frameCount = 0;
+    fpsSampleAt = now;
+  }
   advanceSmoothing(now);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = bgColor;
@@ -927,7 +1029,7 @@ chatForm.addEventListener("submit", (event) => {
   if (!text) return;
   chatInput.value = "";
 
-  const spectateMatch = text.match(/^\/spectate(?:\s+(.+))?$/i);
+  const spectateMatch = text.match(/^\/(?:spectate|spec)(?:\s+(.+))?$/i);
   if (spectateMatch) {
     appendChatMessage({ name: "You", text, system: false, color: "#546e7a" });
     send({ type: "command", command: text });

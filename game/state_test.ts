@@ -83,6 +83,60 @@ Deno.test("Agar bots use a point target for their split cells", () => {
   assertEquals(bot.targetY, preyY);
 });
 
+Deno.test("Agar bots seek the food cluster dropped when another bot dies", () => {
+  const world = new GameWorld(2);
+  const [hunter, victim] = world.playerList.filter((player) => player.isBot);
+  const hunterCell = hunter.largest!;
+  const victimCell = victim.largest!;
+  hunterCell.x = 1000;
+  hunterCell.y = 1000;
+  victimCell.x = 1150;
+  victimCell.y = 1000;
+  victimCell.mass = 100;
+
+  // Keep ordinary food far away so the death drop is the only nearby patch.
+  for (const food of world.foods) {
+    food.x = 4500;
+    food.y = 4500;
+  }
+  const dropX = victimCell.x;
+  const dropY = victimCell.y;
+  assertEquals(world.killPlayer(victim.id), true);
+
+  world.update(Date.now() + 1000, 0.016);
+
+  assertEquals(Math.hypot(hunter.targetX! - dropX, hunter.targetY! - dropY) < 30, true);
+});
+
+Deno.test("Agar bots risk a nearby food cluster that can overpower a threat", () => {
+  const world = new GameWorld(1);
+  const bot = world.playerList.find((player) => player.isBot)!;
+  const threat = world.join("large-threat", "Threat");
+  const botCell = bot.largest!;
+  const threatCell = threat.largest!;
+  botCell.x = 1000;
+  botCell.y = 1000;
+  botCell.mass = 50;
+  threatCell.x = 1100;
+  threatCell.y = 1000;
+  threatCell.mass = 100;
+
+  for (const food of world.foods) {
+    food.x = 4500;
+    food.y = 4500;
+  }
+  for (let i = 0; i < 10; i++) {
+    world.foods[i].x = 1250 + i;
+    world.foods[i].y = 1000;
+    world.foods[i].value = 8;
+  }
+
+  world.update(Date.now() + 1000, 0.016);
+
+  assertEquals(bot.targetX! > botCell.x, true);
+  assertEquals(bot.targetY, 1000);
+});
+
 Deno.test("admin mass adjustment sets total mass and preserves cell proportions", () => {
   const world = new GameWorld(0);
   const player = world.join("admin-mass", "Target");

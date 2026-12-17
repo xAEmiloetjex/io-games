@@ -595,6 +595,23 @@ export class GameWorld {
     return previousMass;
   }
 
+  killPlayer(id: string, killerName = "an admin"): boolean {
+    const player = this.getPlayer(id);
+    if (!player?.alive || player.cellCount === 0) return false;
+    this.dropMass(player.center, player.mass, player.color, this.deathMassDropPercent, player.id);
+    for (const cell of player.cellList) player.removeCell(cell.id);
+    player.alive = false;
+    player.respawnAt = player.isBot ? Date.now() + 2500 : Infinity;
+    fire(this.room, "player:died", {
+      victim: player.id,
+      victimName: player.name,
+      killer: "admin",
+      killerName,
+    });
+    this.logger.info("player:died", player.name, killerName);
+    return true;
+  }
+
   action(id: string, kind: "split" | "eject"): void {
     const player = this.getPlayer(id);
     if (!player || !player.alive) return;
@@ -686,11 +703,44 @@ export class GameWorld {
       }
     }
 
+    let food = this.foods[0];
+    let foodClusterValue = 0;
+    let foodDistance = Infinity;
+    let foodScore = -Infinity;
+    for (const candidate of this.foods) {
+      const distance = Math.sqrt(d2(mine.x, mine.y, candidate.x, candidate.y));
+      // Death drops contain several high-value foods close together. Score
+      // the food around each candidate as a cluster so bots head for those
+      // richer patches instead of always chasing the nearest single pellet.
+      let clusterValue = 0;
+      for (const nearby of this.foods) {
+        if (d2(candidate.x, candidate.y, nearby.x, nearby.y) <= 140 ** 2) {
+          clusterValue += nearby.value;
+        }
+      }
+      const score = clusterValue / (distance + 100);
+      if (score > foodScore) {
+        foodScore = score;
+        food = candidate;
+        foodClusterValue = clusterValue;
+        foodDistance = distance;
+      }
+    }
+
     if (threat) {
-      player.dirX = (mine.x - threat.x) / Math.sqrt(threatD || 1);
-      player.dirY = (mine.y - threat.y) / Math.sqrt(threatD || 1);
-      player.targetX = clamp(mine.x + player.dirX * 1000, 0, WORLD.width);
-      player.targetY = clamp(mine.y + player.dirY * 1000, 0, WORLD.height);
+      // Take a calculated risk if a nearby food patch could let the bot grow
+      // enough to eat the threat; otherwise keep prioritizing escape.
+      if (foodDistance <= 800 && mine.mass + foodClusterValue > threat.mass * 1.12) {
+        player.dirX = (food.x - mine.x) / (foodDistance || 1);
+        player.dirY = (food.y - mine.y) / (foodDistance || 1);
+        player.targetX = food.x;
+        player.targetY = food.y;
+      } else {
+        player.dirX = (mine.x - threat.x) / Math.sqrt(threatD || 1);
+        player.dirY = (mine.y - threat.y) / Math.sqrt(threatD || 1);
+        player.targetX = clamp(mine.x + player.dirX * 1000, 0, WORLD.width);
+        player.targetY = clamp(mine.y + player.dirY * 1000, 0, WORLD.height);
+      }
     } else if (prey) {
       player.dirX = (prey.x - mine.x) / Math.sqrt(preyD || 1);
       player.dirY = (prey.y - mine.y) / Math.sqrt(preyD || 1);
@@ -700,16 +750,7 @@ export class GameWorld {
         this.split(player, player.dirX, player.dirY, now);
       }
     } else {
-      let food = this.foods[0];
-      let foodD = Infinity;
-      for (const f of this.foods) {
-        const d = d2(mine.x, mine.y, f.x, f.y);
-        if (d < foodD) {
-          foodD = d;
-          food = f;
-        }
-      }
-      const len = Math.sqrt(foodD) || 1;
+      const len = foodDistance || 1;
       player.dirX = (food.x - mine.x) / len;
       player.dirY = (food.y - mine.y) / len;
       player.targetX = food.x;

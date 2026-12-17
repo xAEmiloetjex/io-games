@@ -305,6 +305,13 @@ export class DiepWorld {
     return previous;
   }
 
+  killPlayer(id: string, killerName = "an admin"): boolean {
+    const player = this.getPlayer(id);
+    if (!player?.alive) return false;
+    this.kill(player, null, killerName);
+    return true;
+  }
+
   respawn(id: string): boolean {
     const player = this.getPlayer(id);
     if (!player || player.alive) return false;
@@ -522,7 +529,11 @@ export class DiepWorld {
     }
   }
 
-  private kill(player: DiepPlayer, killer: DiepPlayer | null): void {
+  private kill(
+    player: DiepPlayer,
+    killer: DiepPlayer | null,
+    killerNameOverride?: string,
+  ): void {
     if (!player.alive) return;
     player.alive = false;
     player.respawnAt = player.isBot ? Date.now() + 3000 : Infinity;
@@ -530,9 +541,13 @@ export class DiepWorld {
     this.fire("player:died", {
       id: player.id,
       name: player.name,
-      killerName: killer?.name ?? "the arena",
+      killerName: killerNameOverride ?? killer?.name ?? "the arena",
     });
-    this.logger.info("player:died", player.name, killer?.name ?? "the arena");
+    this.logger.info(
+      "player:died",
+      player.name,
+      killerNameOverride ?? killer?.name ?? "the arena",
+    );
   }
 
   update(now: number, dt: number): void {

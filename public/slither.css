@@ -18,6 +18,9 @@ body {
 body.player-dead #chat-box {
   z-index: 6;
 }
+body.player-dead #chat-show {
+  z-index: 6;
+}
 
 #game {
   display: block;
@@ -41,6 +44,22 @@ body.player-dead #chat-box {
   position: fixed;
   z-index: 2;
   pointer-events: none;
+}
+
+#pwa-install {
+  pointer-events: auto;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #68d88f;
+  color: #10251a;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+}
+#pwa-install[hidden] {
+  display: none;
 }
 
 #hud {
@@ -175,6 +194,27 @@ body.player-dead #chat-box {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+#chat-show {
+  position: fixed;
+  z-index: 4;
+  right: 16px;
+  bottom: 18px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #68d88f;
+  color: #10251a;
+  cursor: pointer;
+  font-weight: 800;
+}
+#chat-show[hidden] {
+  display: none;
+}
+
+#chat-hide {
+  white-space: nowrap;
 }
 
 #admin-password,

@@ -13,6 +13,7 @@ import { DiepWorld } from "./game/diepio.ts";
 import { config, isDebugLogging } from "./config.ts";
 import { Logger } from "./lib/std/ddrm/logger.ts";
 import { uniqueStore } from "./lib/std/ddrm/core/utils/common.ts";
+import { configureLogging } from "./logging.ts";
 
 import homeHtml from "./public/home.html" with { type: "text" };
 import indexHtml from "./public/index.html" with { type: "text" };
@@ -24,9 +25,17 @@ import slitherStyleCss from "./public/slither.css" with { type: "text" };
 import diepioHtml from "./public/diepio.html" with { type: "text" };
 import diepioBundleJs from "./public/diepio.bundle.js" with { type: "text" };
 import diepioStyleCss from "./public/diepio.css" with { type: "text" };
+import manifestText from "./public/manifest.webmanifest" with { type: "text" };
+import pwaJs from "./public/pwa.js" with { type: "text" };
+import serviceWorkerJs from "./public/sw.js" with { type: "text" };
+import appIcon192Base64 from "./public/icons/icon-192.png.base64" with { type: "text" };
+import appIcon512Base64 from "./public/icons/icon-512.png.base64" with { type: "text" };
 
+configureLogging(config.logging.level);
 const logger = new Logger("Server");
 const eventLogger = new Logger("Events");
+const appIcon192 = Uint8Array.from(atob(appIcon192Base64), (char) => char.charCodeAt(0));
+const appIcon512 = Uint8Array.from(atob(appIcon512Base64), (char) => char.charCodeAt(0));
 
 interface Client {
   id: string;
@@ -37,6 +46,7 @@ interface Client {
   adminNonce: string;
   adminFailures: number;
   lastChatAt: number;
+  lastDebugPingAt: number;
   spectating: boolean;
 }
 
@@ -174,7 +184,7 @@ function systemChat(world: GameWorld, text: string): void {
 
 export function handleAdminCommand(client: Client, raw: string): void {
   const command = raw.trim();
-  const spectateMatch = command.match(/^\/?spectate(?:\s+(.+))?$/i);
+  const spectateMatch = command.match(/^\/?(?:spectate|spec)(?:\s+(.+))?$/i);
   if (spectateMatch) {
     const requestedName = spectateMatch[1]?.trim();
     if (!requestedName || /^(off|stop|me)$/i.test(requestedName)) {
@@ -227,18 +237,74 @@ export function handleAdminCommand(client: Client, raw: string): void {
     commandResult(client, true, "Admin mode disabled.");
     return;
   }
+  const broadcastMatch = command.match(/^\/?(?:broadcast|b)(?:\s+([\s\S]*))?$/i);
+  if (broadcastMatch) {
+    if (!client.admin) {
+      commandResult(client, false, "Authenticate first in /admin.");
+      return;
+    }
+    const text = (broadcastMatch[1] ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 180);
+    if (!text) {
+      commandResult(client, false, "Usage: /broadcast <message> (alias: /b <message>)");
+      return;
+    }
+    systemChat(client.lobby, `📢 Broadcast: ${text}`);
+    commandResult(client, true, "Broadcast sent to this lobby.");
+    logger.info("admin broadcast", { clientId: client.id, lobby: client.lobby.name });
+    return;
+  }
   if (/^\/?help$/i.test(command)) {
     commandResult(
       client,
       true,
       client.admin
-        ? "Commands: /mass set <player name> <total mass>, /spectate <name|@r>, /admin logout"
-        : "Public command: /spectate <name|@r>. Authenticate using the admin panel at /admin.",
+        ? "Commands: /mass set <player name> <total mass>, /kill <name|@r>, /spectate (/spec) <name|@r>, /broadcast (/b) <message>, /admin logout"
+        : "Public command: /spectate (/spec) <name|@r>. Authenticate using the admin panel at /admin.",
     );
     return;
   }
   if (!client.admin) {
     commandResult(client, false, "Authenticate first in /admin.");
+    return;
+  }
+
+  const killMatch = command.match(/^\/?kill(?:\s+([\s\S]*))?$/i);
+  if (killMatch) {
+    const requested = (killMatch[1] ?? "").trim();
+    if (!requested) {
+      commandResult(client, false, "Usage: /kill <player name|@r>");
+      return;
+    }
+    const living = client.lobby.playerList.filter((player) => player.alive);
+    const others = living.filter((player) => player.id !== client.playerId);
+    const matches = requested.toLowerCase() === "@r"
+      ? (others.length ? others : living)
+      : matchPlayerNames(living, requested);
+    if (!matches.length) {
+      commandResult(client, false, requested.toLowerCase() === "@r"
+        ? "No living players to kill."
+        : `No living player named '${requested}' in this lobby.`);
+      return;
+    }
+    if (matches.length > 1 && requested.toLowerCase() !== "@r") {
+      commandResult(client, false, `More than one living player is named '${requested}'.`);
+      return;
+    }
+    const target = requested.toLowerCase() === "@r"
+      ? matches[Math.floor(Math.random() * matches.length)]
+      : matches[0];
+    const killerName = client.playerId
+      ? client.lobby.getPlayer(client.playerId)?.name ?? "Admin"
+      : "Admin";
+    if (!client.lobby.killPlayer(target.id, killerName)) {
+      commandResult(client, false, `Could not kill ${target.name}.`);
+      return;
+    }
+    commandResult(client, true, `💀 ${target.name} was eliminated.`);
+    logger.info("admin kill", { clientId: client.id, lobby: client.lobby.name, target: target.name });
     return;
   }
 
@@ -522,7 +588,7 @@ function setSlitherSpectating(
 export function handleSlitherCommand(client: SlitherClient, raw: string): void {
   const command = raw.trim();
   const world = client.world;
-  const spectateMatch = command.match(/^\/?spectate(?:\s+(.+))?$/i);
+  const spectateMatch = command.match(/^\/?(?:spectate|spec)(?:\s+(.+))?$/i);
   if (spectateMatch) {
     const requested = spectateMatch[1]?.trim();
     if (!requested || /^(off|stop|me)$/i.test(requested)) {
@@ -564,18 +630,73 @@ export function handleSlitherCommand(client: SlitherClient, raw: string): void {
     logger.info("Slither/admin logout", client.id);
     return;
   }
+  const broadcastMatch = command.match(/^\/?(?:broadcast|b)(?:\s+([\s\S]*))?$/i);
+  if (broadcastMatch) {
+    if (!client.admin) {
+      slitherCommandResult(client, false, "Authenticate first at /slitherio/admin.");
+      return;
+    }
+    const text = (broadcastMatch[1] ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 180);
+    if (!text) {
+      slitherCommandResult(client, false, "Usage: /broadcast <message> (alias: /b <message>)");
+      return;
+    }
+    broadcastSlitherChat(world, `📢 Broadcast: ${text}`);
+    slitherCommandResult(client, true, "Broadcast sent to this arena.");
+    logger.info("Slither/admin broadcast", client.id, client.arena);
+    return;
+  }
   if (/^\/?help$/i.test(command)) {
     slitherCommandResult(
       client,
       true,
       client.admin
-        ? "Commands: /mass set <player name> <score>, /spectate <name|@r>, /admin logout"
-        : "Public command: /spectate <name|@r>. Authenticate at /slitherio/admin.",
+        ? "Commands: /mass set <player name> <score>, /kill <name|@r>, /spectate (/spec) <name|@r>, /broadcast (/b) <message>, /admin logout"
+        : "Public command: /spectate (/spec) <name|@r>. Authenticate at /slitherio/admin.",
     );
     return;
   }
   if (!client.admin) {
     slitherCommandResult(client, false, "Authenticate first at /slitherio/admin.");
+    return;
+  }
+  const killMatch = command.match(/^\/?kill(?:\s+([\s\S]*))?$/i);
+  if (killMatch) {
+    const requested = (killMatch[1] ?? "").trim();
+    if (!requested) {
+      slitherCommandResult(client, false, "Usage: /kill <player name|@r>");
+      return;
+    }
+    const living = world.playerList.filter((player) => player.alive);
+    const others = living.filter((player) => player.id !== client.playerId);
+    const matches = requested.toLowerCase() === "@r"
+      ? (others.length ? others : living)
+      : matchPlayerNames(living, requested);
+    if (!matches.length) {
+      slitherCommandResult(client, false, requested.toLowerCase() === "@r"
+        ? "No living players to kill."
+        : `No living player named '${requested}' in this arena.`);
+      return;
+    }
+    if (matches.length > 1 && requested.toLowerCase() !== "@r") {
+      slitherCommandResult(client, false, `More than one living player is named '${requested}'.`);
+      return;
+    }
+    const target = requested.toLowerCase() === "@r"
+      ? matches[Math.floor(Math.random() * matches.length)]
+      : matches[0];
+    const killerName = client.playerId
+      ? world.getPlayer(client.playerId)?.name ?? "Admin"
+      : "Admin";
+    if (!world.killPlayer(target.id, killerName)) {
+      slitherCommandResult(client, false, `Could not kill ${target.name}.`);
+      return;
+    }
+    slitherCommandResult(client, true, `💀 ${target.name} was eliminated.`);
+    logger.info("Slither/admin kill", client.id, client.arena, target.name);
     return;
   }
   const match = command.match(/^\/?mass\s+set\s+(.+)\s+([0-9]+(?:\.[0-9]+)?)$/i);
@@ -898,7 +1019,7 @@ function setDiepioSpectating(
 export function handleDiepioCommand(client: DiepioClient, raw: string): void {
   const command = raw.trim();
   const world = client.world;
-  const spectateMatch = command.match(/^\/?spectate(?:\s+(.+))?$/i);
+  const spectateMatch = command.match(/^\/?(?:spectate|spec)(?:\s+(.+))?$/i);
   if (spectateMatch) {
     const requested = spectateMatch[1]?.trim();
     if (!requested || /^(off|stop|me)$/i.test(requested)) {
@@ -940,18 +1061,73 @@ export function handleDiepioCommand(client: DiepioClient, raw: string): void {
     logger.info("Diep/admin logout", client.id);
     return;
   }
+  const broadcastMatch = command.match(/^\/?(?:broadcast|b)(?:\s+([\s\S]*))?$/i);
+  if (broadcastMatch) {
+    if (!client.admin) {
+      diepioCommandResult(client, false, "Authenticate first at /diepio/admin.");
+      return;
+    }
+    const text = (broadcastMatch[1] ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 180);
+    if (!text) {
+      diepioCommandResult(client, false, "Usage: /broadcast <message> (alias: /b <message>)");
+      return;
+    }
+    broadcastDiepioChat(world, `📢 Broadcast: ${text}`);
+    diepioCommandResult(client, true, "Broadcast sent to this arena.");
+    logger.info("Diep/admin broadcast", client.id, client.arena);
+    return;
+  }
   if (/^\/?help$/i.test(command)) {
     diepioCommandResult(
       client,
       true,
       client.admin
-        ? "Commands: /mass set <player name> <score>, /spectate <name|@r>, /admin logout"
-        : "Public command: /spectate <name|@r>. Authenticate at /diepio/admin.",
+        ? "Commands: /mass set <player name> <score>, /kill <name|@r>, /spectate (/spec) <name|@r>, /broadcast (/b) <message>, /admin logout"
+        : "Public command: /spectate (/spec) <name|@r>. Authenticate at /diepio/admin.",
     );
     return;
   }
   if (!client.admin) {
     diepioCommandResult(client, false, "Authenticate first at /diepio/admin.");
+    return;
+  }
+  const killMatch = command.match(/^\/?kill(?:\s+([\s\S]*))?$/i);
+  if (killMatch) {
+    const requested = (killMatch[1] ?? "").trim();
+    if (!requested) {
+      diepioCommandResult(client, false, "Usage: /kill <player name|@r>");
+      return;
+    }
+    const living = world.playerList.filter((player) => player.alive);
+    const others = living.filter((player) => player.id !== client.playerId);
+    const matches = requested.toLowerCase() === "@r"
+      ? (others.length ? others : living)
+      : matchPlayerNames(living, requested);
+    if (!matches.length) {
+      diepioCommandResult(client, false, requested.toLowerCase() === "@r"
+        ? "No living players to kill."
+        : `No living player named '${requested}' in this arena.`);
+      return;
+    }
+    if (matches.length > 1 && requested.toLowerCase() !== "@r") {
+      diepioCommandResult(client, false, `More than one living player is named '${requested}'.`);
+      return;
+    }
+    const target = requested.toLowerCase() === "@r"
+      ? matches[Math.floor(Math.random() * matches.length)]
+      : matches[0];
+    const killerName = client.playerId
+      ? world.getPlayer(client.playerId)?.name ?? "Admin"
+      : "Admin";
+    if (!world.killPlayer(target.id, killerName)) {
+      diepioCommandResult(client, false, `Could not kill ${target.name}.`);
+      return;
+    }
+    diepioCommandResult(client, true, `💀 ${target.name} was eliminated.`);
+    logger.info("Diep/admin kill", client.id, client.arena, target.name);
     return;
   }
   const match = command.match(/^\/?mass\s+set\s+(.+)\s+([0-9]+(?:\.[0-9]+)?)$/i);
@@ -1159,6 +1335,7 @@ function attachSocket(socket: WebSocket, lobbyName: string): void {
     adminNonce: createAdminNonce(),
     adminFailures: 0,
     lastChatAt: 0,
+    lastDebugPingAt: 0,
     spectating: false,
   };
   clients.set(client.id, client);
@@ -1175,6 +1352,15 @@ function attachSocket(socket: WebSocket, lobbyName: string): void {
     try {
       msg = JSON.parse(String(event.data));
     } catch {
+      return;
+    }
+    if (msg.type === "debugPing") {
+      const id = Number(msg.id);
+      const now = Date.now();
+      if (Number.isSafeInteger(id) && now - client.lastDebugPingAt >= 250) {
+        client.lastDebugPingAt = now;
+        send(client, { type: "debugPong", id });
+      }
       return;
     }
     if (msg.type === "join") {
@@ -1330,6 +1516,42 @@ site.get("/", () => {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 });
+site.get("/manifest.webmanifest", () =>
+  new Response(manifestText, {
+    headers: {
+      "content-type": "application/manifest+json; charset=utf-8",
+      "cache-control": "no-cache",
+    },
+  }));
+site.get("/pwa.js", () =>
+  new Response(pwaJs, {
+    headers: {
+      "content-type": "text/javascript; charset=utf-8",
+      "cache-control": "no-cache",
+    },
+  }));
+site.get("/sw.js", () =>
+  new Response(serviceWorkerJs, {
+    headers: {
+      "content-type": "text/javascript; charset=utf-8",
+      "cache-control": "no-cache",
+      "service-worker-allowed": "/",
+    },
+  }));
+site.get("/icons/icon-192.png", () =>
+  new Response(appIcon192, {
+    headers: {
+      "content-type": "image/png",
+      "cache-control": "public, max-age=604800",
+    },
+  }));
+site.get("/icons/icon-512.png", () =>
+  new Response(appIcon512, {
+    headers: {
+      "content-type": "image/png",
+      "cache-control": "public, max-age=604800",
+    },
+  }));
 site.get("/agario", () =>
   new Response(indexHtml, {
     headers: {

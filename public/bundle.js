@@ -1526,6 +1526,17 @@ var massEl = el("mass");
 var lbList = el("lb-list");
 var deathMsg = el("death-msg");
 var themeBtn = el("theme-btn");
+var debugToggle = el("debug-toggle");
+var debugPanel = el("debug-panel");
+var debugFps = el("debug-fps");
+var debugPing = el("debug-ping");
+var debugUp = el("debug-up");
+var debugDown = el("debug-down");
+var debugConnection = el("debug-connection");
+var debugQueued = el("debug-queued");
+var chatBox = el("chat-box");
+var chatHide = el("chat-hide");
+var chatShow = el("chat-show");
 var lobbySelect = el("lobby");
 var chatMessages = el("chat-messages");
 var chatInput = el("chat-input");
@@ -1632,6 +1643,18 @@ var pendingSplit = false;
 var pendingEject = false;
 var protocol = location.protocol === "https:" ? "wss" : "ws";
 var ws = null;
+var networkEncoder = new TextEncoder();
+var bytesSent = 0;
+var bytesReceived = 0;
+var messagesSent = 0;
+var messagesReceived = 0;
+var networkSampleAt = performance.now();
+var frameCount = 0;
+var fpsValue = 0;
+var fpsSampleAt = performance.now();
+var pingSequence = 0;
+var pendingPing = null;
+var pingMs = null;
 var selectedLobby = null;
 var adminNonce = null;
 var adminActive = false;
@@ -1652,6 +1675,14 @@ setTheme(settings.Get("theme") === "dark");
 themeBtn.addEventListener("click", () => {
   logger.info("ui:theme", !darkMode);
   setTheme(!darkMode);
+});
+chatHide.addEventListener("click", () => {
+  chatBox.hidden = true;
+  chatShow.hidden = false;
+});
+chatShow.addEventListener("click", () => {
+  chatBox.hidden = false;
+  chatShow.hidden = true;
 });
 async function loadLobbies() {
   try {
@@ -1684,7 +1715,11 @@ async function loadLobbies() {
 }
 loadLobbies();
 function send(payload) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const serialized = JSON.stringify(payload);
+  ws.send(serialized);
+  bytesSent += networkEncoder.encode(serialized).byteLength;
+  messagesSent++;
 }
 async function adminProof(password, nonce) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), {
@@ -1708,6 +1743,8 @@ function join(name) {
 function connect(lobbyName, name, spectateRandom = false) {
   pendingName = spectateRandom ? "" : name;
   selectedLobby = lobbyName;
+  pendingPing = null;
+  pingMs = null;
   state = null;
   me = null;
   dead = false;
@@ -1750,6 +1787,8 @@ function connect(lobbyName, name, spectateRandom = false) {
     }
   };
   ws.onclose = () => {
+    pendingPing = null;
+    pingMs = null;
     logger.warn("net:close", lobbyName);
     statusEl.textContent = `Disconnected from ${lobbyName}`;
     startOverlay.classList.remove("hidden");
@@ -1761,15 +1800,61 @@ function connect(lobbyName, name, spectateRandom = false) {
     if (isAdminPage) adminStatus.textContent = "Disconnected. Play to reconnect.";
   };
   ws.onmessage = (event) => {
+    const raw = String(event.data);
+    bytesReceived += networkEncoder.encode(raw).byteLength;
+    messagesReceived++;
     let msg;
     try {
-      msg = JSON.parse(String(event.data));
+      msg = JSON.parse(raw);
     } catch {
+      return;
+    }
+    if (msg.type === "debugPong") {
+      if (pendingPing && msg.id === pendingPing.id) {
+        pingMs = performance.now() - pendingPing.startedAt;
+        pendingPing = null;
+      }
       return;
     }
     emitNet("message", msg);
   };
 }
+function formatTraffic(bytesPerSecond, messagesPerSecond) {
+  const rate = bytesPerSecond >= 1024 ? `${(bytesPerSecond / 1024).toFixed(1)} KiB/s` : `${Math.round(bytesPerSecond)} B/s`;
+  return `${rate} \xB7 ${messagesPerSecond.toFixed(1)} msg/s`;
+}
+debugToggle.addEventListener("click", () => {
+  debugPanel.hidden = !debugPanel.hidden;
+  debugToggle.setAttribute("aria-expanded", String(!debugPanel.hidden));
+});
+setInterval(() => {
+  const now = performance.now();
+  const elapsed = Math.max(1, now - networkSampleAt);
+  debugUp.textContent = formatTraffic(bytesSent * 1e3 / elapsed, messagesSent * 1e3 / elapsed);
+  debugDown.textContent = formatTraffic(bytesReceived * 1e3 / elapsed, messagesReceived * 1e3 / elapsed);
+  bytesSent = bytesReceived = messagesSent = messagesReceived = 0;
+  networkSampleAt = now;
+  if (debugPanel.hidden || !ws || ws.readyState !== WebSocket.OPEN) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) pendingPing = null;
+  } else {
+    if (pendingPing && now - pendingPing.startedAt > 3e3) pendingPing = null;
+    if (!pendingPing) {
+      const id = ++pingSequence;
+      pendingPing = {
+        id,
+        startedAt: now
+      };
+      send({
+        type: "debugPing",
+        id
+      });
+    }
+  }
+  debugFps.textContent = fpsValue > 0 ? `${fpsValue.toFixed(1)} FPS` : "\u2014";
+  debugPing.textContent = pingMs === null ? "\u2014" : `${pingMs.toFixed(0)} ms`;
+  debugConnection.textContent = ws?.readyState === WebSocket.OPEN ? "Connected" : "Disconnected";
+  debugQueued.textContent = ws?.readyState === WebSocket.OPEN ? `${ws.bufferedAmount} B` : "\u2014";
+}, 500);
 bus.on("child::message", (data) => {
   const msg = unwrap(data);
   if (msg.type === "welcome") return;
@@ -2165,6 +2250,12 @@ function drawCell(cell, player, isMine) {
   }
 }
 function render(now) {
+  frameCount++;
+  if (now - fpsSampleAt >= 500) {
+    fpsValue = frameCount * 1e3 / (now - fpsSampleAt);
+    frameCount = 0;
+    fpsSampleAt = now;
+  }
   advanceSmoothing(now);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = bgColor;
@@ -2329,7 +2420,7 @@ chatForm.addEventListener("submit", (event) => {
   const text = chatInput.value.trim();
   if (!text) return;
   chatInput.value = "";
-  const spectateMatch = text.match(/^\/spectate(?:\s+(.+))?$/i);
+  const spectateMatch = text.match(/^\/(?:spectate|spec)(?:\s+(.+))?$/i);
   if (spectateMatch) {
     appendChatMessage({
       name: "You",
