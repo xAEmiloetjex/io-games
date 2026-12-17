@@ -23,6 +23,18 @@
     <select id="arena-current" class="arena-current" aria-label="Switch arena" hidden></select>
   </div>
   <div id="leaderboard"><strong>Leaderboard</strong><ol id="lb-list"></ol></div>
+  <button id="debug-toggle" type="button" aria-controls="debug-panel" aria-expanded="false">Debug</button>
+  <section id="debug-panel" aria-label="Game diagnostics" hidden>
+    <strong>Diagnostics</strong>
+    <dl>
+      <div><dt>FPS</dt><dd id="debug-fps">—</dd></div>
+      <div><dt>Ping</dt><dd id="debug-ping">—</dd></div>
+      <div><dt>Up</dt><dd id="debug-up">—</dd></div>
+      <div><dt>Down</dt><dd id="debug-down">—</dd></div>
+      <div><dt>Connection</dt><dd id="debug-connection">—</dd></div>
+      <div><dt>Queued</dt><dd id="debug-queued">—</dd></div>
+    </dl>
+  </section>
   <section id="chat-box" aria-label="Lobby chat">
     <div class="chat-heading">
       <strong>Lobby chat</strong>

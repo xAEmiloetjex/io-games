@@ -125,6 +125,61 @@ body.player-dead #chat-show {
   font-weight: 900;
 }
 
+#debug-toggle {
+  position: fixed;
+  z-index: 4;
+  bottom: 18px;
+  left: 16px;
+  pointer-events: auto;
+  padding: 7px 11px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #455a64;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#debug-panel {
+  position: fixed;
+  z-index: 4;
+  bottom: 58px;
+  left: 16px;
+  width: min(270px, 100vw - 32px);
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+  color: #29333c;
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#debug-panel[hidden] {
+  display: none;
+}
+#debug-panel strong {
+  font: 700 12px system-ui, sans-serif;
+}
+#debug-panel dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+#debug-panel dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#debug-panel dt {
+  color: #71838e;
+}
+#debug-panel dd {
+  margin: 0;
+  text-align: right;
+}
+
 #chat-box {
   position: fixed;
   z-index: 3;

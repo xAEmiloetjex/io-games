@@ -469,6 +469,7 @@ export interface SlitherClient {
   adminNonce: string;
   adminFailures: number;
   lastChatAt: number;
+  lastDebugPingAt: number;
   spectating: boolean;
 }
 const slitherClients = new Map<string, SlitherClient>();
@@ -764,6 +765,7 @@ function attachSlitherSocket(socket: WebSocket, arenaName: string): void {
     adminNonce: createAdminNonce(),
     adminFailures: 0,
     lastChatAt: 0,
+    lastDebugPingAt: 0,
     spectating: false,
   };
   slitherClients.set(client.id, client);
@@ -779,6 +781,15 @@ function attachSlitherSocket(socket: WebSocket, arenaName: string): void {
     try {
       msg = JSON.parse(String(event.data));
     } catch {
+      return;
+    }
+    if (msg.type === "debugPing") {
+      const id = Number(msg.id);
+      const now = Date.now();
+      if (Number.isSafeInteger(id) && now - client.lastDebugPingAt >= 250) {
+        client.lastDebugPingAt = now;
+        sendSlither(client, { type: "debugPong", id });
+      }
       return;
     }
     if (msg.type === "join") {
@@ -900,6 +911,7 @@ export interface DiepioClient {
   adminNonce: string;
   adminFailures: number;
   lastChatAt: number;
+  lastDebugPingAt: number;
   spectating: boolean;
 }
 const diepioClients = new Map<string, DiepioClient>();
@@ -1195,6 +1207,7 @@ function attachDiepioSocket(socket: WebSocket, arenaName: string): void {
     adminNonce: createAdminNonce(),
     adminFailures: 0,
     lastChatAt: 0,
+    lastDebugPingAt: 0,
     spectating: false,
   };
   diepioClients.set(client.id, client);
@@ -1210,6 +1223,15 @@ function attachDiepioSocket(socket: WebSocket, arenaName: string): void {
     try {
       msg = JSON.parse(String(event.data));
     } catch {
+      return;
+    }
+    if (msg.type === "debugPing") {
+      const id = Number(msg.id);
+      const now = Date.now();
+      if (Number.isSafeInteger(id) && now - client.lastDebugPingAt >= 250) {
+        client.lastDebugPingAt = now;
+        sendDiepio(client, { type: "debugPong", id });
+      }
       return;
     }
     if (msg.type === "join") {

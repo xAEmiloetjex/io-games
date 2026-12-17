@@ -76,4 +76,4 @@ max_players = 100
 
 [logging]
 # "debug", "info", "warn", "error", or "silent" (warnings and errors only).
-level = "info"
+level = "silent"

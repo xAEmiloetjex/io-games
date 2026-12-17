@@ -31,6 +31,14 @@ const arenaSelect = el<HTMLSelectElement>("arena");
 const arenaCurrent = el<HTMLSelectElement>("arena-current");
 const scoreEl = el("score");
 const deathMsg = el("death-msg");
+const debugToggle = el<HTMLButtonElement>("debug-toggle");
+const debugPanel = el<HTMLElement>("debug-panel");
+const debugFps = el<HTMLElement>("debug-fps");
+const debugPing = el<HTMLElement>("debug-ping");
+const debugUp = el<HTMLElement>("debug-up");
+const debugDown = el<HTMLElement>("debug-down");
+const debugConnection = el<HTMLElement>("debug-connection");
+const debugQueued = el<HTMLElement>("debug-queued");
 const leaderboard = el<HTMLOListElement>("lb-list");
 const chatBox = el<HTMLElement>("chat-box");
 const chatHide = el<HTMLButtonElement>("chat-hide");
@@ -273,6 +281,18 @@ let socket: WebSocket | null = null;
 let pendingName = "";
 let selectedArena = "classic";
 let connectedArena: string | null = null;
+const networkEncoder = new TextEncoder();
+let bytesSent = 0;
+let bytesReceived = 0;
+let messagesSent = 0;
+let messagesReceived = 0;
+let networkSampleAt = performance.now();
+let frameCount = 0;
+let fpsValue = 0;
+let fpsSampleAt = performance.now();
+let pingSequence = 0;
+let pendingPing: { id: number; startedAt: number } | null = null;
+let pingMs: number | null = null;
 let mouse = { x: width / 2, y: height / 2 };
 let camera = { x: 2000, y: 2000 };
 let zoom = 1;
@@ -287,8 +307,60 @@ let spectateFallbackSent = false;
 let lastFrame = performance.now();
 
 function send(value: unknown): void {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  const serialized = JSON.stringify(value);
+  socket.send(serialized);
+  bytesSent += networkEncoder.encode(serialized).byteLength;
+  messagesSent++;
 }
+
+function formatTraffic(bytesPerSecond: number, messagesPerSecond: number): string {
+  const rate = bytesPerSecond >= 1024
+    ? `${(bytesPerSecond / 1024).toFixed(1)} KiB/s`
+    : `${Math.round(bytesPerSecond)} B/s`;
+  return `${rate} · ${messagesPerSecond.toFixed(1)} msg/s`;
+}
+
+debugToggle.addEventListener("click", () => {
+  debugPanel.hidden = !debugPanel.hidden;
+  debugToggle.setAttribute("aria-expanded", String(!debugPanel.hidden));
+});
+
+setInterval(() => {
+  const now = performance.now();
+  const elapsed = Math.max(1, now - networkSampleAt);
+  debugUp.textContent = formatTraffic(
+    bytesSent * 1000 / elapsed,
+    messagesSent * 1000 / elapsed,
+  );
+  debugDown.textContent = formatTraffic(
+    bytesReceived * 1000 / elapsed,
+    messagesReceived * 1000 / elapsed,
+  );
+  bytesSent = bytesReceived = messagesSent = messagesReceived = 0;
+  networkSampleAt = now;
+
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    pendingPing = null;
+    pingMs = null;
+  } else if (!debugPanel.hidden) {
+    if (pendingPing && now - pendingPing.startedAt > 3000) pendingPing = null;
+    if (!pendingPing) {
+      const id = ++pingSequence;
+      pendingPing = { id, startedAt: now };
+      send({ type: "debugPing", id });
+    }
+  }
+
+  debugFps.textContent = fpsValue > 0 ? `${fpsValue.toFixed(1)} FPS` : "—";
+  debugPing.textContent = pingMs === null ? "—" : `${pingMs.toFixed(0)} ms`;
+  debugConnection.textContent = socket?.readyState === WebSocket.OPEN
+    ? "Connected"
+    : "Disconnected";
+  debugQueued.textContent = socket?.readyState === WebSocket.OPEN
+    ? `${socket.bufferedAmount} B`
+    : "—";
+}, 500);
 
 function appendChatMessage(message: {
   name: string;
@@ -566,6 +638,8 @@ function connect(
   pendingName = name;
   selectedArena = arena;
   connectedArena = arena;
+  pendingPing = null;
+  pingMs = null;
   arenaSelect.value = arena;
   arenaCurrent.value = arena;
   if (socket) {
@@ -585,6 +659,8 @@ function connect(
     else if (joinOnConnect) send({ type: "join", name: pendingName });
   };
   socket.onclose = () => {
+    pendingPing = null;
+    pingMs = null;
     statusEl.textContent = "Disconnected — refresh to reconnect";
     startOverlay.classList.remove("hidden");
     me = null;
@@ -596,8 +672,19 @@ function connect(
     if (isAdminPage) adminStatus.textContent = "Disconnected · reconnect to unlock admin.";
   };
   socket.onmessage = (event) => {
+    const raw = String(event.data);
+    bytesReceived += networkEncoder.encode(raw).byteLength;
+    messagesReceived++;
     try {
-      emitNet("message", JSON.parse(String(event.data)));
+      const message = JSON.parse(raw) as Record<string, unknown>;
+      if (message.type === "debugPong") {
+        if (pendingPing && message.id === pendingPing.id) {
+          pingMs = performance.now() - pendingPing.startedAt;
+          pendingPing = null;
+        }
+        return;
+      }
+      emitNet("message", message);
     } catch {
       logger.warn("net:invalid-message");
     }
@@ -668,6 +755,12 @@ function drawSnake(player: SnakeView): void {
 }
 
 function render(now: number): void {
+  frameCount++;
+  if (now - fpsSampleAt >= 500) {
+    fpsValue = frameCount * 1000 / (now - fpsSampleAt);
+    frameCount = 0;
+    fpsSampleAt = now;
+  }
   const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
   lastFrame = now;
   const blend = 1 - Math.exp(-dt / 0.08);

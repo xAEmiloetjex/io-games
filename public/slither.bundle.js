@@ -1309,6 +1309,14 @@ var arenaSelect = el("arena");
 var arenaCurrent = el("arena-current");
 var scoreEl = el("score");
 var deathMsg = el("death-msg");
+var debugToggle = el("debug-toggle");
+var debugPanel = el("debug-panel");
+var debugFps = el("debug-fps");
+var debugPing = el("debug-ping");
+var debugUp = el("debug-up");
+var debugDown = el("debug-down");
+var debugConnection = el("debug-connection");
+var debugQueued = el("debug-queued");
 var leaderboard = el("lb-list");
 var chatBox = el("chat-box");
 var chatHide = el("chat-hide");
@@ -1543,6 +1551,18 @@ var socket = null;
 var pendingName = "";
 var selectedArena = "classic";
 var connectedArena = null;
+var networkEncoder = new TextEncoder();
+var bytesSent = 0;
+var bytesReceived = 0;
+var messagesSent = 0;
+var messagesReceived = 0;
+var networkSampleAt = performance.now();
+var frameCount = 0;
+var fpsValue = 0;
+var fpsSampleAt = performance.now();
+var pingSequence = 0;
+var pendingPing = null;
+var pingMs = null;
 var mouse = {
   x: width / 2,
   y: height / 2
@@ -1562,8 +1582,49 @@ var spectateMissingSince = null;
 var spectateFallbackSent = false;
 var lastFrame = performance.now();
 function send(value) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  const serialized = JSON.stringify(value);
+  socket.send(serialized);
+  bytesSent += networkEncoder.encode(serialized).byteLength;
+  messagesSent++;
 }
+function formatTraffic(bytesPerSecond, messagesPerSecond) {
+  const rate = bytesPerSecond >= 1024 ? `${(bytesPerSecond / 1024).toFixed(1)} KiB/s` : `${Math.round(bytesPerSecond)} B/s`;
+  return `${rate} \xB7 ${messagesPerSecond.toFixed(1)} msg/s`;
+}
+debugToggle.addEventListener("click", () => {
+  debugPanel.hidden = !debugPanel.hidden;
+  debugToggle.setAttribute("aria-expanded", String(!debugPanel.hidden));
+});
+setInterval(() => {
+  const now = performance.now();
+  const elapsed = Math.max(1, now - networkSampleAt);
+  debugUp.textContent = formatTraffic(bytesSent * 1e3 / elapsed, messagesSent * 1e3 / elapsed);
+  debugDown.textContent = formatTraffic(bytesReceived * 1e3 / elapsed, messagesReceived * 1e3 / elapsed);
+  bytesSent = bytesReceived = messagesSent = messagesReceived = 0;
+  networkSampleAt = now;
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    pendingPing = null;
+    pingMs = null;
+  } else if (!debugPanel.hidden) {
+    if (pendingPing && now - pendingPing.startedAt > 3e3) pendingPing = null;
+    if (!pendingPing) {
+      const id = ++pingSequence;
+      pendingPing = {
+        id,
+        startedAt: now
+      };
+      send({
+        type: "debugPing",
+        id
+      });
+    }
+  }
+  debugFps.textContent = fpsValue > 0 ? `${fpsValue.toFixed(1)} FPS` : "\u2014";
+  debugPing.textContent = pingMs === null ? "\u2014" : `${pingMs.toFixed(0)} ms`;
+  debugConnection.textContent = socket?.readyState === WebSocket.OPEN ? "Connected" : "Disconnected";
+  debugQueued.textContent = socket?.readyState === WebSocket.OPEN ? `${socket.bufferedAmount} B` : "\u2014";
+}, 500);
 function appendChatMessage(message) {
   const li = document.createElement("li");
   li.textContent = message.system ? message.text : `${message.name}: ${message.text}`;
@@ -1811,6 +1872,8 @@ function connect(name, arena, spectateRandom = false, joinOnConnect = true) {
   pendingName = name;
   selectedArena = arena;
   connectedArena = arena;
+  pendingPing = null;
+  pingMs = null;
   arenaSelect.value = arena;
   arenaCurrent.value = arena;
   if (socket) {
@@ -1834,6 +1897,8 @@ function connect(name, arena, spectateRandom = false, joinOnConnect = true) {
     });
   };
   socket.onclose = () => {
+    pendingPing = null;
+    pingMs = null;
     statusEl.textContent = "Disconnected \u2014 refresh to reconnect";
     startOverlay.classList.remove("hidden");
     me = null;
@@ -1845,8 +1910,19 @@ function connect(name, arena, spectateRandom = false, joinOnConnect = true) {
     if (isAdminPage) adminStatus.textContent = "Disconnected \xB7 reconnect to unlock admin.";
   };
   socket.onmessage = (event) => {
+    const raw = String(event.data);
+    bytesReceived += networkEncoder.encode(raw).byteLength;
+    messagesReceived++;
     try {
-      emitNet("message", JSON.parse(String(event.data)));
+      const message = JSON.parse(raw);
+      if (message.type === "debugPong") {
+        if (pendingPing && message.id === pendingPing.id) {
+          pingMs = performance.now() - pendingPing.startedAt;
+          pendingPing = null;
+        }
+        return;
+      }
+      emitNet("message", message);
     } catch {
       logger.warn("net:invalid-message");
     }
@@ -1909,6 +1985,12 @@ function drawSnake(player) {
   }
 }
 function render(now) {
+  frameCount++;
+  if (now - fpsSampleAt >= 500) {
+    fpsValue = frameCount * 1e3 / (now - fpsSampleAt);
+    frameCount = 0;
+    fpsSampleAt = now;
+  }
   const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1e3));
   lastFrame = now;
   const blend = 1 - Math.exp(-dt / 0.08);
