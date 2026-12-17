@@ -2213,22 +2213,60 @@ function drawPellet(p) {
   ctx.arc(p.x, p.y, p.r, 0, TAU);
   ctx.fill();
 }
-function drawCell(cell, player, isMine) {
+function drawSquishedCellPath(x, y, r, angle, stretchX, stretchY, world) {
+  const points = [];
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const segments = 64;
+  for (let i = 0; i < segments; i++) {
+    const a = i / segments * TAU;
+    const localX = Math.cos(a) * r * stretchX;
+    const localY = Math.sin(a) * r * stretchY;
+    points.push({
+      x: clamp(x + localX * cos - localY * sin, 0, world.width),
+      y: clamp(y + localX * sin + localY * cos, 0, world.height)
+    });
+  }
+  const midpoint = (a, b) => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2
+  });
+  ctx.beginPath();
+  const first = midpoint(points[points.length - 1], points[0]);
+  ctx.moveTo(first.x, first.y);
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const next = points[(i + 1) % points.length];
+    const end = midpoint(point, next);
+    ctx.quadraticCurveTo(point.x, point.y, end.x, end.y);
+  }
+  ctx.closePath();
+}
+function drawCell(cell, player, isMine, world) {
   const s = cellAt(cell.id);
   const x = s ? s.x : cell.x;
   const y = s ? s.y : cell.y;
   const m = s ? s.m : cell.mass;
   const r = radius(m);
   const wobble = s ? clamp(s.wobble, -0.25, 0.25) : 0;
+  const angle = s ? s.angle : 0;
+  const stretchX = 1 + wobble;
+  const stretchY = 1 - wobble * 0.55;
+  const extent = r * Math.max(stretchX, stretchY);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(s ? s.angle : 0);
-  ctx.scale(1 + wobble, 1 - wobble * 0.55);
   ctx.fillStyle = player.color;
   ctx.strokeStyle = isMine ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.65)";
   ctx.lineWidth = (isMine ? 3 : 2) / scale;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, TAU);
+  const touchesWall = x - extent < 0 || y - extent < 0 || x + extent > world.width || y + extent > world.height;
+  if (touchesWall) {
+    drawSquishedCellPath(x, y, r, angle, stretchX, stretchY, world);
+  } else {
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(stretchX, stretchY);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+  }
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -2240,13 +2278,17 @@ function drawCell(cell, player, isMine) {
   ctx.lineWidth = 3 / scale;
   ctx.strokeStyle = "rgba(0,0,0,.28)";
   ctx.fillStyle = "#fff";
-  ctx.strokeText(player.name, x, y - r * 0.12);
-  ctx.fillText(player.name, x, y - r * 0.12);
+  const nameWidth = ctx.measureText(player.name).width;
+  const labelX = clamp(x, nameWidth / 2, world.width - nameWidth / 2);
+  const nameY = clamp(y - r * 0.12, nameSize / 2, world.height - nameSize / 2);
+  ctx.strokeText(player.name, labelX, nameY);
+  ctx.fillText(player.name, labelX, nameY);
   if (r * scale > 34) {
     const mSize = clamp(r * 0.28, 9 / scale, 20 / scale);
     ctx.font = `600 ${mSize}px system-ui, sans-serif`;
-    ctx.strokeText(String(Math.round(m)), x, y + r * 0.35);
-    ctx.fillText(String(Math.round(m)), x, y + r * 0.35);
+    const massY = clamp(y + r * 0.35, mSize / 2, world.height - mSize / 2);
+    ctx.strokeText(String(Math.round(m)), labelX, massY);
+    ctx.fillText(String(Math.round(m)), labelX, massY);
   }
 }
 function render(now) {
@@ -2298,7 +2340,9 @@ function render(now) {
       }
     }
     drawable.sort((a, b) => a.cell.mass - b.cell.mass);
-    for (const item of drawable) drawCell(item.cell, item.player, item.mine);
+    for (const item of drawable) {
+      drawCell(item.cell, item.player, item.mine, state.world);
+    }
   }
   ctx.restore();
   requestAnimationFrame(render);

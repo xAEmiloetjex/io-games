@@ -798,9 +798,10 @@ export class GameWorld {
         cell.vy = 0;
       }
 
-      const r = cell.radius;
-      cell.x = clamp(cell.x, r, WORLD.width - r);
-      cell.y = clamp(cell.y, r, WORLD.height - r);
+      // Let cells press into the arena edges; the client clips their shape to
+      // the world bounds so they can visibly squish into walls and corners.
+    cell.x = clamp(cell.x, 0, WORLD.width);
+    cell.y = clamp(cell.y, 0, WORLD.height);
       if (mass > 80) cell.mass = Math.max(20, mass - (mass - 80) * 0.0015 * dt);
     }
   }

@@ -62,6 +62,20 @@ Deno.test("split cells steer independently toward the cursor target", () => {
   assertEquals(second.y > 1000, true);
 });
 
+Deno.test("cells can press their centers into arena corners", () => {
+  const world = new GameWorld(0);
+  const player = world.join("corner1", "Corner");
+  const cell = player.largest!;
+  cell.x = cell.radius + 10;
+  cell.y = cell.radius + 10;
+
+  world.setTarget(player.id, 0, 0);
+  for (let i = 0; i < 30; i++) world.update(Date.now(), 0.05);
+
+  assertEquals(cell.x, 0);
+  assertEquals(cell.y, 0);
+});
+
 Deno.test("Agar bots use a point target for their split cells", () => {
   const world = new GameWorld(1);
   const bot = world.playerList.find((player) => player.isBot)!;
