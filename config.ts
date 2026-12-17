@@ -18,21 +18,39 @@ export interface GameArenaConfig {
 export type GameEnabled = boolean | "dynamic";
 
 export interface Config {
+  bots: { starting_size_divisor: number };
   server: { host: string; port: number; default_lobby: string };
   admin: { password: string };
-  agario: { enabled: GameEnabled; default_arena: string; arenas: LobbyConfig[] };
-  slitherio: { enabled: GameEnabled; default_arena: string; arenas: GameArenaConfig[] };
-  diepio: { enabled: GameEnabled; default_arena: string; arenas: GameArenaConfig[] };
+  agario: {
+    enabled: GameEnabled;
+    default_arena: string;
+    max_admin_mass: number;
+    arenas: LobbyConfig[];
+  };
+  slitherio: {
+    enabled: GameEnabled;
+    default_arena: string;
+    max_admin_score: number;
+    arenas: GameArenaConfig[];
+  };
+  diepio: {
+    enabled: GameEnabled;
+    default_arena: string;
+    max_admin_score: number;
+    arenas: GameArenaConfig[];
+  };
   logging: { level: string };
   lobbies: LobbyConfig[];
 }
 
 const raw = parse(configText) as {
+  bots?: { starting_size_divisor?: number };
   server?: { host?: string; port?: number; default_lobby?: string };
   admin?: { password?: string };
   agario?: {
     enabled?: GameEnabled;
     default_arena?: string;
+    max_admin_mass?: number;
     arenas?: {
       name?: string;
       bots_per_lobby?: number;
@@ -43,6 +61,7 @@ const raw = parse(configText) as {
   slitherio?: {
     enabled?: GameEnabled;
     default_arena?: string;
+    max_admin_score?: number;
     bots?: number;
     max_players?: number;
     arenas?: { name?: string; bots?: number; max_players?: number }[];
@@ -50,6 +69,7 @@ const raw = parse(configText) as {
   diepio?: {
     enabled?: GameEnabled;
     default_arena?: string;
+    max_admin_score?: number;
     bots?: number;
     max_players?: number;
     arenas?: { name?: string; bots?: number; max_players?: number }[];
@@ -74,6 +94,18 @@ const defaultMax = Number(defaults.max_players_per_lobby ?? 20);
 const defaultDrop = Math.max(
   0,
   Math.min(100, Number(defaults.death_mass_drop_percent ?? 40)),
+);
+const configuredLimit = (
+  value: number | undefined,
+  fallback: number,
+  minimum: number,
+): number => {
+  const parsed = Number(value ?? fallback);
+  return Number.isFinite(parsed) ? Math.max(minimum, parsed) : fallback;
+};
+const botStartingSizeDivisor = Math.max(
+  1,
+  Math.floor(configuredLimit(raw.bots?.starting_size_divisor, 8, 1)),
 );
 
 const lobbySource = raw.agario?.arenas ?? raw.lobbies ?? [];
@@ -136,18 +168,22 @@ function gameArenas(
 const agario = {
   enabled: raw.agario?.enabled ?? true,
   default_arena: defaultLobby,
+  max_admin_mass: configuredLimit(raw.agario?.max_admin_mass, 1_000_000, 1),
   arenas: lobbies,
 };
 const slitherio = {
   enabled: raw.slitherio?.enabled ?? true,
+  max_admin_score: configuredLimit(raw.slitherio?.max_admin_score, 1_000, 0),
   ...gameArenas(raw.slitherio, 8, 50, "classic"),
 };
 const diepio = {
   enabled: raw.diepio?.enabled ?? true,
+  max_admin_score: configuredLimit(raw.diepio?.max_admin_score, 1_000_000, 0),
   ...gameArenas(raw.diepio, 6, 50, "classic"),
 };
 
 export const config: Config = {
+  bots: { starting_size_divisor: botStartingSizeDivisor },
   server: {
     host: String(raw.server?.host ?? "0.0.0.0"),
     port: Number(raw.server?.port ?? 8000),

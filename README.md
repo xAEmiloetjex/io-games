@@ -24,6 +24,9 @@ The home page at `/` selects a game:
 Settings live in [`config.toml`](./config.toml):
 
 ```toml
+[bots]
+starting_size_divisor = 8
+
 [server]
 host = "0.0.0.0"
 port = 8000
@@ -35,6 +38,7 @@ password = "" # set a strong shared password for all game admin pages
 [agario]
 enabled = true # true, false, or "dynamic"
 default_arena = "arena"
+max_admin_mass = 1000000
 [[agario.arenas]]
 name = "arena"
 bots_per_lobby = 90
@@ -53,6 +57,7 @@ max_players_per_lobby = 2
 [slitherio]
 enabled = true # true, false, or "dynamic"
 default_arena = "classic"
+max_admin_score = 1000
 [[slitherio.arenas]]
 name = "classic"
 bots = 8
@@ -65,6 +70,7 @@ max_players = 80
 [diepio]
 enabled = true # true, false, or "dynamic"
 default_arena = "classic"
+max_admin_score = 1000000
 [[diepio.arenas]]
 name = "classic"
 bots = 6
@@ -93,6 +99,10 @@ Configured bot counts are arena bot caps and keep arenas active with few human
 players. Player caps count humans and bots together; when a full arena receives
 a human join, it evicts the highest-score bot first. Bots respawn when slots
 become available.
+New bots get a random starting size/score from the normal minimum up to the
+game's configured `max_admin_mass` or `max_admin_score` divided by
+`[bots].starting_size_divisor` (default `8`). Respawning resets them to the
+normal minimum. The admin limits also cap the `/mass set` command.
 
 Open the page in two browser tabs to see multiplayer state syncing over
 `/agario/ws?lobby=<name>`, `/slitherio/ws?arena=<name>`, or

@@ -388,6 +388,50 @@ Deno.test("Diep bots actively target other bots", () => {
   assertEquals(Math.abs(second.aimX - first.x) < 5, true);
 });
 
+Deno.test("new bots get a randomized start within the configured admin cap", () => {
+  const agar = new GameWorld(1, 4, "bot-start", 40, 400, 4);
+  const agarBot = agar.playerList.find((player) => player.isBot)!;
+  assertEquals(agarBot.mass >= 20 && agarBot.mass <= 100, true);
+  assertEquals(agar.setPlayerMass(agarBot.id, 401), null);
+  agarBot.alive = false;
+  agar.respawn(agarBot.id);
+  assertEquals(agarBot.mass, 20);
+
+  const slither = new SlitherWorld(1, 4, 400, 4);
+  const slitherBot = slither.playerList.find((player) => player.isBot)!;
+  assertEquals(slitherBot.score >= 0 && slitherBot.score <= 100, true);
+  assertEquals(slither.setPlayerMass(slitherBot.id, 401), null);
+  slitherBot.alive = false;
+  assertEquals(slither.respawn(slitherBot.id), true);
+  assertEquals(slitherBot.score, 0);
+
+  const diep = new DiepWorld(1, 4, 400, 4);
+  const diepBot = diep.playerList.find((player) => player.isBot)!;
+  assertEquals(diepBot.score >= 0 && diepBot.score <= 100, true);
+  assertEquals(diep.setPlayerMass(diepBot.id, 401), null);
+  diepBot.alive = false;
+  assertEquals(diep.respawn(diepBot.id), true);
+  assertEquals(diepBot.score, 0);
+});
+
+Deno.test("Diep bots move back into the arena when retreating into a corner", () => {
+  const world = new DiepWorld(2, 2);
+  const bot = world.playerList[0];
+  const enemy = world.playerList[1];
+  bot.x = bot.radius;
+  bot.y = bot.radius;
+  bot.lastThink = 0;
+  enemy.x = bot.x + 140;
+  enemy.y = bot.y + 140;
+
+  const now = Date.now() + 1000;
+  world.update(now, 0.05);
+  world.update(now + 50, 0.05);
+
+  assertEquals(bot.x > bot.radius, true);
+  assertEquals(bot.y > bot.radius, true);
+});
+
 Deno.test("Diep bots prioritize shape farming while players are farther away", () => {
   const world = new DiepWorld(1, 4);
   const bot = world.playerList.find((player) => player.isBot)!;

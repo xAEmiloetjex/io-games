@@ -250,8 +250,12 @@ export function handleAdminCommand(client: Client, raw: string): void {
 
   const playerName = match[1].trim();
   const mass = Number(match[2]);
-  if (!Number.isFinite(mass) || mass < 1 || mass > 1_000_000) {
-    commandResult(client, false, "Mass must be between 1 and 1,000,000.");
+  if (!Number.isFinite(mass) || mass < 1 || mass > config.agario.max_admin_mass) {
+    commandResult(
+      client,
+      false,
+      `Mass must be between 1 and ${config.agario.max_admin_mass.toLocaleString("en-US")}.`,
+    );
     return;
   }
   const matches = matchPlayerNames(
@@ -381,6 +385,8 @@ if (config.agario.enabled !== false) {
       lobbyConfig.max_players_per_lobby,
       lobbyConfig.name,
       lobbyConfig.death_mass_drop_percent,
+      config.agario.max_admin_mass,
+      config.bots.starting_size_divisor,
     );
     lobbies.set(world.name, world);
     wireLobby(world);
@@ -453,6 +459,8 @@ if (config.slitherio.enabled !== false) {
     const world = new SlitherWorld(
       config.slitherio.enabled === "dynamic" ? 0 : arena.bots,
       arena.max_players,
+      config.slitherio.max_admin_score,
+      config.bots.starting_size_divisor,
     );
     slitherArenas.set(arena.name, world);
     wireSlitherWorld(arena.name, world);
@@ -577,8 +585,12 @@ export function handleSlitherCommand(client: SlitherClient, raw: string): void {
   }
   const name = match[1].trim();
   const score = Number(match[2]);
-  if (!Number.isFinite(score) || score < 0 || score > 1000) {
-    slitherCommandResult(client, false, "Score must be between 0 and 1,000.");
+  if (!Number.isFinite(score) || score < 0 || score > config.slitherio.max_admin_score) {
+    slitherCommandResult(
+      client,
+      false,
+      `Score must be between 0 and ${config.slitherio.max_admin_score.toLocaleString("en-US")}.`,
+    );
     return;
   }
   const matches = matchPlayerNames(
@@ -844,6 +856,8 @@ if (config.diepio.enabled !== false) {
     const world = new DiepWorld(
       config.diepio.enabled === "dynamic" ? 0 : arena.bots,
       arena.max_players,
+      config.diepio.max_admin_score,
+      config.bots.starting_size_divisor,
     );
     diepioArenas.set(arena.name, world);
     wireDiepioWorld(arena.name, world);
@@ -947,8 +961,12 @@ export function handleDiepioCommand(client: DiepioClient, raw: string): void {
   }
   const name = match[1].trim();
   const score = Number(match[2]);
-  if (!Number.isFinite(score) || score < 0 || score > 1_000_000) {
-    diepioCommandResult(client, false, "Score must be between 0 and 1,000,000.");
+  if (!Number.isFinite(score) || score < 0 || score > config.diepio.max_admin_score) {
+    diepioCommandResult(
+      client,
+      false,
+      `Score must be between 0 and ${config.diepio.max_admin_score.toLocaleString("en-US")}.`,
+    );
     return;
   }
   const matches = matchPlayerNames(

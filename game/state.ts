@@ -105,6 +105,8 @@ export function fire(emitter: EventEmitter, name: string, payload?: unknown): vo
 }
 
 const rnd = (min: number, max: number) => min + Math.random() * (max - min);
+const randomInt = (min: number, max: number) =>
+  Math.floor(rnd(min, max + 1));
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, v));
 const d2 = (ax: number, ay: number, bx: number, by: number) =>
@@ -306,6 +308,8 @@ export class GameWorld {
   readonly name: string;
   readonly maxPlayers: number;
   readonly deathMassDropPercent: number;
+  readonly maxAdminMass: number;
+  readonly botStartingSizeDivisor: number;
 
   private readonly logger: Logger;
   private playerSlots = new Map<string, number>();
@@ -321,6 +325,8 @@ export class GameWorld {
     maxPlayers = 20,
     name = "lobby",
     deathMassDropPercent = 40,
+    maxAdminMass = 1_000_000,
+    botStartingSizeDivisor = 8,
   ) {
     this.name = name;
     this.maxPlayers = maxPlayers;
@@ -328,6 +334,8 @@ export class GameWorld {
       0,
       Math.min(100, deathMassDropPercent),
     );
+    this.maxAdminMass = Math.max(1, maxAdminMass);
+    this.botStartingSizeDivisor = Math.max(1, botStartingSizeDivisor);
     this.logger = new Logger(`Agar/${name}`);
     this.emitter.addChild(this.room, this.emitter);
 
@@ -464,6 +472,14 @@ export class GameWorld {
       const id = this.nextPlayerId++;
       const bot = this.createPlayer(`p${id}`, `Bot ${id}`, pickColor(), true);
       bot.respawn(Date.now());
+      const cell = bot.largest!;
+      cell.mass = randomInt(
+        START_MASS,
+        Math.max(
+          START_MASS,
+          Math.floor(this.maxAdminMass / this.botStartingSizeDivisor),
+        ),
+      );
       bots.push(bot);
     }
   }
@@ -555,7 +571,10 @@ export class GameWorld {
 
   /** Set a living player's total mass while preserving their cell proportions. */
   setPlayerMass(id: string, totalMass: number): number | null {
-    if (!Number.isFinite(totalMass) || totalMass < 1 || totalMass > 1_000_000) {
+    if (
+      !Number.isFinite(totalMass) || totalMass < 1 ||
+      totalMass > this.maxAdminMass
+    ) {
       return null;
     }
     const player = this.getPlayer(id);

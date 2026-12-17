@@ -11,6 +11,8 @@ const COLORS = [
   "#ff8d4a", "#42d5d5", "#e7e85a",
 ];
 const random = (min: number, max: number) => min + Math.random() * (max - min);
+const randomInt = (min: number, max: number) =>
+  Math.floor(random(min, max + 1));
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -108,6 +110,8 @@ export class DiepWorld {
   readonly shapes = new Vec<DiepShape>().allowUnsafe(true);
   readonly bullets: Bullet[] = [];
   readonly maxPlayers: number;
+  readonly maxAdminScore: number;
+  readonly botStartingSizeDivisor: number;
 
   tick = 0;
   private readonly logger = new Logger("Diep/World");
@@ -121,8 +125,15 @@ export class DiepWorld {
   private nextBulletId = 1;
   private nextBotId = 1;
 
-  constructor(botCount = 6, maxPlayers = 50) {
+  constructor(
+    botCount = 6,
+    maxPlayers = 50,
+    maxAdminScore = 1_000_000,
+    botStartingSizeDivisor = 8,
+  ) {
     this.maxPlayers = maxPlayers;
+    this.maxAdminScore = Math.max(0, maxAdminScore);
+    this.botStartingSizeDivisor = Math.max(1, botStartingSizeDivisor);
     this.emitter.addChild(this.room, this.emitter);
     this.room.on("parent::tick", (data: unknown) => {
       const payload = Array.isArray(data) && data.length === 1 ? data[0] : data;
@@ -197,6 +208,13 @@ export class DiepWorld {
         true,
       );
       this.respawnPlayer(bot);
+      this.setPlayerMass(
+        bot.id,
+        randomInt(
+          0,
+          Math.floor(this.maxAdminScore / this.botStartingSizeDivisor),
+        ),
+      );
       bots.push(bot);
     }
   }
@@ -278,7 +296,7 @@ export class DiepWorld {
   }
 
   setPlayerMass(id: string, mass: number): number | null {
-    if (!Number.isFinite(mass) || mass < 0 || mass > 1_000_000) return null;
+    if (!Number.isFinite(mass) || mass < 0 || mass > this.maxAdminScore) return null;
     const player = this.getPlayer(id);
     if (!player?.alive) return null;
     const previous = player.score;
@@ -431,8 +449,20 @@ export class DiepWorld {
         // Tank progression increases firepower/size, not at the cost of
         // becoming nearly immobile at high levels.
         const speed = 250;
-        player.x = clamp(player.x + player.moveX * speed * dt, player.radius, DIEP_WORLD.width - player.radius);
-        player.y = clamp(player.y + player.moveY * speed * dt, player.radius, DIEP_WORLD.height - player.radius);
+        const nextX = player.x + player.moveX * speed * dt;
+        const nextY = player.y + player.moveY * speed * dt;
+        const min = player.radius;
+        const maxX = DIEP_WORLD.width - player.radius;
+        const maxY = DIEP_WORLD.height - player.radius;
+        player.x = clamp(nextX, min, maxX);
+        player.y = clamp(nextY, min, maxY);
+        if (player.isBot) {
+          // A bot retreating from an enemy at a corner can aim out of bounds
+          // on both axes. Clamping then cancels all movement; bounce those
+          // components back into the arena so the bot can escape the corner.
+          if (nextX < min || nextX > maxX) player.moveX *= -1;
+          if (nextY < min || nextY > maxY) player.moveY *= -1;
+        }
         const dx = player.aimX - player.x;
         const dy = player.aimY - player.y;
         if (Math.hypot(dx, dy) > 0.1) player.angle = Math.atan2(dy, dx);

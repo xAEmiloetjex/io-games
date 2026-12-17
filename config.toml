@@ -1,5 +1,9 @@
 # Server + lobby settings for the agar clone.
 
+[bots]
+# New bots spawn between their normal minimum and admin limit / this divisor.
+starting_size_divisor = 1024
+
 [server]
 host = "0.0.0.0"
 port = 8000
@@ -12,6 +16,8 @@ password = "admin"
 [agario]
 enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "arena"
+# Admin /mass set limit; the bot spawn range uses this and [bots].starting_size_divisor.
+max_admin_mass = 1000000
 
 [[agario.arenas]]
 name = "arena"
@@ -31,8 +37,11 @@ bots_per_lobby = 1
 max_players_per_lobby = 2
 
 [slitherio]
+# enabled = true # true, false, or "dynamic"
 enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "classic"
+# Admin /mass set limit; the bot spawn range uses this and [bots].starting_size_divisor.
+max_admin_score = 1000
 
 [[slitherio.arenas]]
 name = "classic"
@@ -47,6 +56,8 @@ max_players = 80
 [diepio]
 enabled = "dynamic" # true, false, or "dynamic"
 default_arena = "classic"
+# Admin /mass set limit; the bot spawn range uses this and [bots].starting_size_divisor.
+max_admin_score = 1000000
 
 [[diepio.arenas]]
 name = "classic"

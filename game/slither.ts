@@ -12,6 +12,8 @@ const COLORS = [
   "#ff6e40", "#18ffff", "#d500f9", "#eeff41", "#1de9b6",
 ];
 const random = (min: number, max: number) => min + Math.random() * (max - min);
+const randomInt = (min: number, max: number) =>
+  Math.floor(random(min, max + 1));
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const segmentSpacing = (player: SlitherPlayer) => player.bodyWidth * 0.56;
@@ -90,6 +92,8 @@ export class SlitherWorld {
 
   tick = 0;
   readonly maxPlayers: number;
+  readonly maxAdminScore: number;
+  readonly botStartingSizeDivisor: number;
   private readonly logger = new Logger("Slither/World");
   private playerSlots = new Map<string, number>();
   private freeSlots: number[] = [];
@@ -97,8 +101,15 @@ export class SlitherWorld {
   private nextFoodId = 1;
   private nextBotId = 1;
 
-  constructor(botCount = 8, maxPlayers = 50) {
+  constructor(
+    botCount = 8,
+    maxPlayers = 50,
+    maxAdminScore = 1_000,
+    botStartingSizeDivisor = 8,
+  ) {
     this.maxPlayers = maxPlayers;
+    this.maxAdminScore = Math.max(0, maxAdminScore);
+    this.botStartingSizeDivisor = Math.max(1, botStartingSizeDivisor);
     this.emitter.addChild(this.room, this.emitter);
     this.room.on("parent::tick", (data: unknown) => {
       const payload = Array.isArray(data) && data.length === 1 ? data[0] : data;
@@ -159,7 +170,14 @@ export class SlitherWorld {
         COLORS[(id - 1) % COLORS.length],
         true,
       );
-      this.respawn(bot);
+      this.respawnPlayer(bot);
+      this.setPlayerMass(
+        bot.id,
+        randomInt(
+          0,
+          Math.floor(this.maxAdminScore / this.botStartingSizeDivisor),
+        ),
+      );
       bots.push(bot);
     }
   }
@@ -187,7 +205,7 @@ export class SlitherWorld {
   }
 
   setPlayerMass(id: string, mass: number): number | null {
-    if (!Number.isFinite(mass) || mass < 0 || mass > 1000) return null;
+    if (!Number.isFinite(mass) || mass < 0 || mass > this.maxAdminScore) return null;
     const player = this.getPlayer(id);
     if (!player?.alive) return null;
     const previous = player.score;
@@ -211,14 +229,14 @@ export class SlitherWorld {
     if (existing) {
       if (!existing.alive) {
         if (!this.makeRoomForHuman()) return null;
-        this.respawn(existing);
+        this.respawnPlayer(existing);
       }
       return existing;
     }
     if (!this.makeRoomForHuman()) return null;
     const name = (rawName || "Anon").trim().slice(0, 16) || "Anon";
     const player = this.createPlayer(id, name, COLORS[Math.floor(Math.random() * COLORS.length)], false);
-    this.respawn(player);
+    this.respawnPlayer(player);
     this.fire("player:join", { id, name });
     this.logger.info("player:join", name);
     return player;
@@ -258,7 +276,7 @@ export class SlitherWorld {
     if (spectating) player.boost = false;
   }
 
-  private respawn(player: SlitherPlayer): void {
+  private resetPlayer(player: SlitherPlayer): void {
     player.alive = true;
     player.spectating = false;
     player.respawnAt = 0;
@@ -279,7 +297,7 @@ export class SlitherWorld {
   }
 
   private respawnPlayer(player: SlitherPlayer): void {
-    this.respawn(player);
+    this.resetPlayer(player);
   }
 
   private makeFood(x = random(20, SLITHER_WORLD.width - 20), y = random(20, SLITHER_WORLD.height - 20), value = 1): Food {
@@ -459,7 +477,7 @@ export class SlitherWorld {
       else if (
         player.isBot && now >= player.respawnAt &&
         this.activePlayerCount() < this.maxPlayers
-      ) this.respawn(player);
+      ) this.respawnPlayer(player);
     }
     this.eatFood();
     this.checkCollisions();
